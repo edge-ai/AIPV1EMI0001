@@ -1,11 +1,8 @@
 {
-  "started_utc": "2026-11-18T05:45:48.643242+00:00",
   "power_mode": "MAXN (queried on host before the run)",
   "gpu_min_frequency_mhz": 306.0,
   "gpu_max_frequency_mhz": 918.0,
   "clocks_changed": false,
-  "engines_rebuilt": true,
-  "accuracy_rerun": false,
   "baseline_interval_seconds": 1,
   "before_each_flavor": {
     "yolo26": [
@@ -518,6 +515,5 @@
       "gpu_frequency_mhz": 306.0,
       "gpu_temperature_c": 67.218
     }
-  ],
-  "finished_utc": "2026-11-18T07:13:15.017892+00:00"
+  ]
 }

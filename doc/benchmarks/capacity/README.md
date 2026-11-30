@@ -11,29 +11,36 @@ pipeline settings**, see the [measured one-camera results](matched.md) and the
 These earlier measurements used common pass rules, but **not the same input
 video**. The stations differ in module, power mode, video encoder and scene (see
 [Station conditions](#station-conditions)), so each row shows what one station
-sustained under its own conditions. EX3 did not qualify its output profiles at
-one camera; EX5 passed each profile at one camera, but its multi-camera output
-limits have not been established.
+sustained under its own conditions. Camera counts below apply only with video
+output off. Multi-camera output limits have not been established.
 
-| Device | Model | No output | WebRTC | Smart Video | WebRTC + Smart Video |
-|---|---|---:|---:|---:|---:|
-| EX5, Orin NX 16 GB | YOLO26n | 7 | At least 1 (screened) | At least 1 (screened) | At least 1 (screened) |
-| EX5, Orin NX 16 GB | YOLOv10n | 6† | At least 1 (screened) | At least 1 (screened) | At least 1 (screened) |
-| EX5, Orin NX 16 GB | YOLOv7-tiny | 4 | At least 1 (screened) | At least 1 (screened) | At least 1 (screened) |
-| EX3, Orin Nano 8 GB | YOLO26n | 5† | Not qualified at 1 | Not qualified at 1 | Not qualified at 1 |
-| EX3, Orin Nano 8 GB | YOLOv10n | 5 | Not qualified at 1 | Not qualified at 1 | Not qualified at 1 |
-| EX3, Orin Nano 8 GB | YOLOv7-tiny | 3 | Not qualified at 1 | Not qualified at 1 | Not qualified at 1 |
+| Device | Model | No-output cameras |
+|---|---|---:|
+| EX5, Orin NX 16 GB | YOLO26n | 7 |
+| EX5, Orin NX 16 GB | YOLOv10n | 6† |
+| EX5, Orin NX 16 GB | YOLOv7-tiny | 4 |
+| EX3, Orin Nano 8 GB | YOLO26n | 5† |
+| EX3, Orin Nano 8 GB | YOLOv10n | 5 |
+| EX3, Orin Nano 8 GB | YOLOv7-tiny | 3 |
 
 † EX5 YOLOv10n: seven 720p cameras passed 1 of 2 attempts. EX3 YOLO26n: six
 720p cameras passed 3 of 7 attempts.
 
-**Not qualified at 1** means detection kept up with one camera but the video
-did not. For example, with Smart Video alone, [22 of 24 clips](../orin-nano-8gb-jp6.0/capacity.md#what-the-recording-failures-mean)
-fell below 29 decoded FPS. **At least 1 (screened)** means one camera passed
-processing and video-quality checks; it is not the maximum camera count. The
-[EX5 output results](../orin-nx-16gb-jp6.0/capacity.md#protocol-v2-one-camera-output-checks)
-are one-camera checks only. The [earlier EX3 measurements](../orin-nano-8gb-jp6.0/capacity.md#earlier-measurements-protocol-v1)
-used different output checks and are not included in the table.
+## One-camera visualization
+
+Use the [matched report](matched.md#visualization-throughput) for output
+results, rather than combining the earlier different-scene screens. With
+WebRTC alone, OSD on and a 2 Mbps target, EX3 delivered **28.80–29.40 FPS at
+640×360**, **22.04–22.74 FPS at 1280×720**, and **15.90–16.63 FPS at
+1920×1080** across the three models. EX5 delivered **30.00 FPS** at 640×360
+and 1280×720, and 29.95–30.00 FPS at 1920×1080. Input stayed 720p30.
+
+The highest observed EX3 rate was **29.40 FPS**, with YOLO26n at 640×360.
+This is the highest measured 20-second publisher rate in this screen, not a
+proven maximum sustainable rate or browser frame rate. A 28.80 FPS preview is not
+"no output"; it simply falls short of this benchmark's near-30 FPS target.
+Read packet gaps alongside average FPS, and do not treat missing frames or
+long gaps in a saved clip as equivalent to a deliberately lower output rate.
 
 ## How a result qualifies
 
@@ -55,6 +62,9 @@ Neither output may have a packet gap over 100 ms (plus 5 ms timing tolerance).
 
 The WebRTC check reads the publisher's stream from MediaMTX over RTSP; it
 measures the publisher, not browser playback.
+The report keeps achieved FPS separate from target qualification. A missed
+target does not discard the measurement or imply that visualization is
+unusable. A lower-rate application needs its own rate and continuity checks.
 
 ## What each trial does
 
@@ -84,13 +94,28 @@ decodes each saved clip, so the check does not disturb the FPS window.
 | Software | JetPack 6.0 / L4T R36.3, DeepStream 7.0, TensorRT 8.6.2.3 | JetPack 6.0 / L4T R36.3.0; DeepStream and TensorRT versions not recorded |
 | Video encoder | Hardware | Software (no hardware encoder) |
 | No-output cameras | Staggered 720p30 and 1080p30 copies of one street clip | 720p30 copies of a different street clip |
-| Output-check camera | One 720p30 tollgate RTSP camera | One copy of the same street clip |
-| Output runs per profile | 1 | 2 |
-| One-camera output settings in records | OSD on, 1280×720, WebRTC target 2 Mbps; Smart Video buffer/trigger times | Same settings; neither screen includes an OSD-off counterpart |
 | Test AIPs | 7.0.0; engine SHA-256 captured after the tests | 7.0.0; engine hashes not recorded |
 
 Because the module, encoder and scenes differ, the two stations' results are
-not a controlled, scene-identical comparison.
+not a controlled, scene-identical comparison. These conditions describe the
+no-output capacity searches. The separate [matched output conditions](matched.md#conditions)
+use the same source and settings on both stations.
+
+## Published evidence
+
+The JSON/JSONL files retain successful and unsuccessful measurements, per-input
+FPS, relative sample timing, output checks and available model/source
+fingerprints. `t` is elapsed time in seconds, not wall-clock time.
+`observation_id` and `trial_group` are file-local labels for attempts and their
+search groups, not station or pipeline identifiers. Diagnostic publisher names
+such as `slot_2` identify output slots.
+
+Keep unedited run records privately. Before publishing evidence, omit
+measurement dates, runtime identifiers and raw operational logs, without
+discarding failures or changing measured values. The publication checks in
+`tests/test_published_content.py` cover both documents and machine-readable
+evidence. See the [matched report's reproduction limits](matched.md#conditions)
+before treating the saved observations as an independently reproducible workload.
 
 ## Matched one-camera test
 
@@ -129,7 +154,11 @@ Bitrates are **encoder targets**, not measured network throughput.
 On each station, set `MS3` to its streaming API, `DEVICE` to its public
 hardware/power-mode label, and `AIP` to the isolated test AIP for `MODEL`.
 Use the **same** `SOURCE` URL, `SOURCE_SHA256`, model version and harness
-revision on both. Give each station its own fresh results file; repeat the
+revision on both. Verify the running MS3 image/version and any runtime overrides
+on both stations before starting; an expected upgrade is not evidence of the
+running version. Keep that provenance with the raw run evidence. Do not combine
+different software versions into a new release's results. Give each station
+its own fresh results file; repeat the
 command with the other two model/AIP pairs, appending to that station's file.
 
 ```sh
@@ -167,6 +196,13 @@ resources still listed in its ledger. Rerun only the missing or invalid case
 with `matched --profile "$PROFILE"` and a fresh `--out` file. Compare one valid row per
 case. Keep measured `pass: false` results: low delivered FPS or a long packet
 gap is a result, not a reason to rerun until it passes.
+
+The comparison prints achieved visualization rates before target qualification.
+Its output-size table holds OSD, bitrate and recording load constant. The
+highest observed rate is not a maximum-capacity search: a sustained-rate claim
+needs independent repeats and longer publisher/browser measurements at the
+chosen settings. Do not lower the original thresholds retrospectively or
+replace recording-integrity failures with a lower-FPS success.
 
 ## Reproducing a trial
 

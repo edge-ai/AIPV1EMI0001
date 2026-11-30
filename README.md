@@ -26,7 +26,7 @@ The included [Node-RED business logic](logic/) normalizes callback data for the 
 
 ## Choose a model
 
-The supported build recipes are [YOLOv7-tiny](notebooks/01-build-yolov7.ipynb), [YOLOv10n](notebooks/02-build-yolov10.ipynb) and [YOLO26n](notebooks/03-build-yolo26.ipynb). Choose according to your application, accuracy and latency targets, hardware constraints and deployment requirements. [Measured results](#measured-results) show accuracy, inference time and camera capacity on the EX5 and EX3.
+The supported build recipes are [YOLOv7-tiny](notebooks/01-build-yolov7.ipynb), [YOLOv10n](notebooks/02-build-yolov10.ipynb) and [YOLO26n](notebooks/03-build-yolo26.ipynb). Choose according to your application, accuracy and latency targets, hardware constraints and deployment requirements. [Measured results](#measured-results) show accuracy and inference time on EX5, plus camera capacity and output quality on both EX5 and EX3.
 
 **Review the selected model's license before building or deploying it.** Model code and pretrained weights have licensing terms separate from this repository's application code. Check that those terms match your intended use and distribution requirements; see [Licenses](#licenses).
 
@@ -64,12 +64,11 @@ Use these measurements as one input to model selection, then evaluate on your ow
 
 **Camera counts** are 720p30 H.264 cameras per pipeline with video output off. Every camera had to average at least **29 processed FPS** over 120 seconds after a 45-second warm-up. A count is reported when it passed at least two attempts, failed none, and the next count failed at least once; † marks a higher count that passed only sometimes. Both stations ran JetPack 6.0 at their highest power mode: MAXN on the EX5 and 15 W on the EX3. On the EX5, 1080p cameras gave the same counts; the EX3 was not tested at 1080p.
 
-The capacity searches in the table used different scenes. In the [same-camera EX3/EX5 comparison](doc/benchmarks/capacity/matched.md), **both boxes processed about 30 FPS in all 33 cases**. With video output enabled, the EX5 passed 28 of 30 cases and the EX3 passed 2 of 30. Both EX3 passes used a **640×360 WebRTC output** (YOLO26n and YOLOv10n) from the same 720p input. The [test setup](doc/benchmarks/capacity/README.md#matched-one-camera-test) gives the OSD, bitrate and output dimensions for every case. These are output-quality results, not camera limits.
+The capacity searches in the table used different scenes. In the [same-camera EX3/EX5 comparison](doc/benchmarks/capacity/matched.md), **both boxes processed about 30 FPS in all 33 cases**, but visualization ran at different rates. With WebRTC alone, overlays on and a 2 Mbps target, EX3 delivered **28.80–29.40 FPS at 640×360**, **22.04–22.74 FPS at 1280×720**, and **15.90–16.63 FPS at 1920×1080** across the three models. EX5 delivered **29.95–30.00 FPS** at all three output sizes. The input stayed 720p30.
 
-**In the earlier output checks**, both stations used the same pass rules with OSD on, but different scenes:
+These are measured publisher rates over 20 seconds, not browser playback or guaranteed maximum sustainable rates. Missing the 30 FPS target does not mean visualization is unavailable: for example, YOLOv7-tiny and YOLOv10n delivered 28.80 FPS at 640×360. Packet gaps and saved-clip quality are reported separately; a lower average alone cannot establish smooth playback.
 
-- **EX5:** all nine one-camera model/profile checks passed. Its multi-camera output limits have not been established.
-- **EX3:** with one camera, detection stayed near 30 FPS for every model, but the delivered video failed frame-rate and/or continuity requirements, so no output profile qualified. See the [EX3 report](doc/benchmarks/orin-nano-8gb-jp6.0/capacity.md) for details.
+The [matched report](doc/benchmarks/capacity/matched.md) is the reference for output results; multi-camera output limits have not been established. It keeps the original qualification checks (29+ FPS plus continuity), with 27 of 30 output cases meeting every check on EX5 and 1 of 30 on EX3. EX5's three misses concerned recordings, not WebRTC throughput. The [test setup](doc/benchmarks/capacity/README.md#matched-one-camera-test) gives each profile's conditions.
 
 The [comparison notebook](notebooks/04-compare-models.ipynb) explains these results. Device reports give the details for the [EX5](doc/benchmarks/orin-nx-16gb-jp6.0/capacity.md) and the [EX3](doc/benchmarks/orin-nano-8gb-jp6.0/capacity.md); the [EX3/EX5 matrix](doc/benchmarks/capacity/README.md) lists both with the shared rules and each station's conditions.
 

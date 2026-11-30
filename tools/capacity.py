@@ -1523,9 +1523,7 @@ def matched_comparison(left, right):
     a, b = index(left), index(right)
     if a[0] == b[0] or a[1].keys() != b[1].keys():
         raise CapacityError("two different devices with the same model/profile cases are required")
-    lines = [f"{len(a[1])} of {len(MODELS) * len(MATCHED_PROFILES)} matched one-camera cases; "
-             "one run per station in each case.", "",
-             f"| Model | Profile | {a[0]} | {b[0]} |", "|---|---|---|---|"]
+    measurements, previews = [], []
     source = next(iter(a[1].values()))["trial"]["matched_setup"]["source"]
     for model, profile in product(MODELS, MATCHED_PROFILES):
         if (model, profile) not in a[1]:
@@ -1539,7 +1537,7 @@ def matched_comparison(left, right):
             raise CapacityError(f"{model} {profile}: source, pipeline settings or AIP version differ")
         cells = []
         for trial in trials:
-            parts = ["Pass" if trial["pass"] else "Fail", f"{trial['min_fps']:.2f} processed FPS"]
+            parts = [f"{trial['min_fps']:.2f} processed FPS"]
             if config.webrtc:
                 delivery = trial["webrtc_delivery"]
                 parts.append(f"{delivery['delivered_fps']:.2f} delivered FPS, "
@@ -1547,9 +1545,34 @@ def matched_comparison(left, right):
             if config.eventrec:
                 clips = trial["smart_video"]["clips"]
                 passed = sum(clip["fps_pass"] and clip["continuity_pass"] for clip in clips)
-                parts.append(f"{passed}/{len(clips)} clips passed")
+                rates = [clip["decoded_fps"] for clip in clips]
+                parts.append(f"{passed}/{len(clips)} clips qualified, "
+                             f"{min(rates):.2f}-{max(rates):.2f} decoded FPS, "
+                             f"{max(clip['max_gap_seconds'] for clip in clips) * 1000:.0f} ms max gap, "
+                             f"{sum(clip['first_packet_keyframe'] for clip in clips)}/{len(clips)} keyframe starts")
+            parts.append("Target met" if trial["pass"] else "Target missed")
             cells.append("; ".join(parts))
-        lines.append(f"| {MODEL_NAMES[model]} | `{profile}` | {' | '.join(cells)} |")
+        measurements.append(f"| {MODEL_NAMES[model]} | `{profile}` | {' | '.join(cells)} |")
+        if config.webrtc and config.osd and not config.eventrec and config.bitrate == DEFAULT_BITRATE:
+            rates = [f"{trial['webrtc_delivery']['delivered_fps']:.2f}" for trial in trials]
+            previews.append(f"| {MODEL_NAMES[model]} | {config.tiler[0]}x{config.tiler[1]} | "
+                            f"{' | '.join(rates)} |")
+    lines = [f"{len(a[1])} of {len(MODELS) * len(MATCHED_PROFILES)} matched one-camera cases; "
+             "one run per station in each case.", ""]
+    if previews:
+        lines += ["### Visualization throughput", "",
+                  f"WebRTC only, OSD on, {DEFAULT_BITRATE / 1_000_000:g} Mbps target; input stays 1280x720 at "
+                  f"{TARGET_FPS:g} FPS. These are publisher rates over the first {WEBRTC_PROBE_SECONDS} seconds "
+                  "of sampling, not browser playback or proven maximum sustainable rates.", "",
+                  f"| Model | Output size | {a[0]} delivered FPS | {b[0]} delivered FPS |",
+                  "|---|---|---:|---:|", *previews, ""]
+    lines += ["### Target qualification", "",
+              f"The {TARGET_FPS:g} FPS target allows a {PASS_FPS:g} FPS minimum and a "
+              f"{MAX_FRAME_GAP_SECONDS * 1000:g} ms maximum packet gap "
+              f"(+{GAP_TOLERANCE_SECONDS * 1000:g} ms tolerance). Every requested output must meet its checks; "
+              "clips must also start on a keyframe. A target miss does not mean no video was produced. "
+              "Read the achieved rate and gaps separately.", "",
+              f"| Model | Profile | {a[0]} | {b[0]} |", "|---|---|---|---|", *measurements]
     return "\n".join(lines)
 
 

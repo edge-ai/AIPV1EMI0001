@@ -1,5 +1,4 @@
 {
-  "utc": "2026-11-18T06:08:04.901279+00:00",
   "family": "end2end",
   "method": "per request: cudaDeviceSynchronize, perf_counter_ns, one inference call, cudaDeviceSynchronize; shared GPU-resident input; preallocated GPU outputs",
   "source_onnx_sha256": "d3e7f23d5c10ab5cef5d7070a58e2e50ef8205e695caa11e2072dad692d00e8d",
