@@ -1,4 +1,3 @@
-import importlib.util
 import json
 import os
 import re
@@ -20,6 +19,9 @@ import flavors  # noqa: E402
 
 BATCHES = (1, 4, 8)
 VARIANTS = ("ONNX Runtime CUDA FP32", "TensorRT FP32", "TensorRT FP16")
+CANONICAL_DATASET = json.loads(
+    (ROOT / "doc/benchmarks/orin-nx-16gb-jp6.0/yolo26-accuracy.json").read_text()
+)["dataset"]
 
 
 def latency_report(scale):
@@ -38,9 +40,7 @@ def accuracy_report(fp32, fp16):
                 "ap_50_95_by_class": {"car": value + 0.1, "person": value, "truck": value - 0.05}}
     results = [{"variant": variant, "batch": batch, "metrics": metrics(value)}
                for variant, value in (("TensorRT FP32", fp32), ("TensorRT FP16", fp16)) for batch in (1, 8)]
-    return {"dataset": {"image_count": 5000, "total_dataset_images": 5000,
-                        "image_ids": list(range(5000)), "annotations_sha256": "a" * 64,
-                        "image_content_sha256": "b" * 64},
+    return {"dataset": deepcopy(CANONICAL_DATASET),
             "platform": {"l4t": "# R36 (release), REVISION: 3.0"}, "results": results}
 
 
@@ -88,11 +88,31 @@ class CompareModelsTests(unittest.TestCase):
                 with self.assertRaisesRegex(compare_models.CompareError, field):
                     compare_models.collect(self.path, ROOT)
 
+    def test_rejects_matching_but_noncanonical_full_dataset_fingerprints(self):
+        for flavor_id in ("yolo26", "yolov10"):
+            self.publish(flavor_id, 1.0, 0.399, 0.399)
+            path = self.path / f"{flavor_id}-accuracy.json"
+            report = json.loads(path.read_text())
+            report["dataset"].update(annotations_sha256="c" * 64, image_content_sha256="d" * 64)
+            path.write_text(json.dumps(report))
+        with self.assertRaisesRegex(compare_models.CompareError, "canonical COCO val2017 annotations"):
+            compare_models.collect(self.path, ROOT)
+
+    def test_rejects_full_dataset_with_noncanonical_image_ids(self):
+        self.publish("yolo26", 1.0, 0.399, 0.399)
+        path = self.path / "yolo26-accuracy.json"
+        report = json.loads(path.read_text())
+        report["dataset"]["image_ids"] = list(range(5000))
+        path.write_text(json.dumps(report))
+        with self.assertRaisesRegex(compare_models.CompareError, "full-dataset accuracy identity"):
+            compare_models.collect(self.path, ROOT)
+
     def test_requires_complete_and_valid_dataset_identity(self):
         self.publish("yolo26", 1.0, 0.399, 0.399)
         path = self.path / "yolo26-accuracy.json"
         original = json.loads(path.read_text())
-        for field in original["dataset"]:
+        for field in ("image_count", "total_dataset_images", "annotations_sha256",
+                      "image_content_sha256", "image_ids"):
             with self.subTest(missing=field):
                 report = deepcopy(original)
                 del report["dataset"][field]
@@ -131,20 +151,20 @@ class CompareModelsTests(unittest.TestCase):
             self.publish(flavor_id, 1.0, 0.399, 0.399)
             path = self.path / f"{flavor_id}-accuracy.json"
             report = json.loads(path.read_text())
-            report["dataset"].update(image_count=200, image_ids=list(range(200)))
+            report["dataset"].update(image_count=200, image_ids=CANONICAL_DATASET["image_ids"][:200])
             path.write_text(json.dumps(report))
         text = compare_models.render_markdown(compare_models.collect(self.path, ROOT))
         self.assertIn("200 of 5000 COCO val2017 images", text)
         self.assertIn("subset", text.lower())
         self.assertIn("not directly comparable", text)
 
-    @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "matplotlib not installed")
     def test_subset_chart_does_not_compare_against_full_dataset_reference_bars(self):
         import matplotlib.pyplot as plt
 
         self.publish("yolo26", 1.0, 0.399, 0.399)
         entries = compare_models.collect(self.path, ROOT)
-        entries[0]["accuracy"]["dataset"].update(image_count=200, image_ids=list(range(200)))
+        entries[0]["accuracy"]["dataset"].update(
+            image_count=200, image_ids=CANONICAL_DATASET["image_ids"][:200])
         with patch.object(plt, "close", wraps=plt.close) as close:
             compare_models.render_chart(entries, self.path / "comparison.png")
         accuracy_plot = close.call_args.args[0].axes[1]

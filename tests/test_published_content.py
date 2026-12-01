@@ -489,7 +489,11 @@ class PublishedContentTests(unittest.TestCase):
 
     def test_evidence_hygiene_rejects_operational_metadata_but_keeps_relative_measurements(self):
         for value in ({"trial": {"started": "omitted"}}, {"clock_unix": 1_700_000_000},
+                      {"unlabeled_clock_value": 1_700_000_000},
                       {"samples": [{"t": 1_700_000_000}]}, {"notes": "2000-01-01"},
+                      {"notes": "11/30/2026"}, {"notes": "2026/11/30"},
+                      {"notes": "Nov 2026"}, {"notes": "november 2026"},
+                      {"notes": "2026-11-30T09:30"},
                       {"logs": ["[PID 123] encoder error"]}):
             with self.subTest(value=value):
                 with self.assertRaises(AssertionError):

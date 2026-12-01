@@ -10,10 +10,15 @@ PRIVATE_REFERENCE_PATTERNS = (
     ("SSH login", r"\b(?:ssh|scp|rsync)\s+[a-z_][\w.-]*@[a-z0-9][\w.-]*"),
 )
 
-_MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December"
+_MONTHS = (
+    "January|February|March|April|May|June|July|August|September|October|November|December|"
+    "Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec"
+)
 MEASUREMENT_DATE_PATTERN = (
-    r"(?i:\b(?:20\d{2}-\d{2}-\d{2}|\d{1,2}\s+[a-z]+\s+20\d{2})\b)"
-    rf"|\b\d{{1,2}}(?:[\u2013-]\d{{1,2}})?\s+(?:{_MONTHS})\b|\b(?:{_MONTHS})\s+\d{{1,2}}\b|\bJST\b"
+    r"(?i:\b(?:20\d{2}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]20\d{2}|"
+    r"\d{1,2}\s+[a-z]+\s+20\d{2})(?:T\d{2}:\d{2}(?::\d{2})?)?\b)"
+    rf"|(?i:\b\d{{1,2}}(?:[\u2013-]\d{{1,2}})?\s+(?:{_MONTHS})\b)"
+    rf"|(?i:\b(?:{_MONTHS})\s+(?:\d{{1,2}}|20\d{{2}})\b|\bJST\b)"
 )
 OPERATIONAL_EVIDENCE_FIELDS = {
     "started", "utc", "started_utc", "finished_utc", "timestamp",
@@ -44,6 +49,10 @@ def assert_public_evidence(test, value, name):
     elif isinstance(value, list):
         for child in value:
             assert_public_evidence(test, child, name)
+    elif isinstance(value, (int, float)):
+        test.assertFalse(1_000_000_000 <= value < 10_000_000_000
+                         or 1_000_000_000_000 <= value < 10_000_000_000_000,
+                         f"{name}: bare Unix timestamp")
     elif isinstance(value, str):
         assert_no_private_references(test, value, name)
         test.assertNotRegex(value, MEASUREMENT_DATE_PATTERN, name)

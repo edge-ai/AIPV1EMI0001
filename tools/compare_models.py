@@ -11,9 +11,12 @@ conditions.md in the same folder (for example: which other workloads shared the 
 
     python3 tools/compare_models.py doc/benchmarks/orin-nx-16gb-jp6.0
 
-The numbers are copied from the measurement files; nothing is estimated.
+The numbers are copied from the measurement files; nothing is estimated. Accuracy reports must use the
+canonical COCO val2017 annotations; full-dataset reports are additionally checked against the recorded
+image-content and image-ID fingerprints before they can be labeled as the full dataset.
 """
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -25,6 +28,10 @@ TENSORRT_FP16 = "TensorRT FP16"
 ONNX_RUNTIME = "ONNX Runtime CUDA FP32"
 CLASSES = ("car", "person", "truck")
 CONDITIONS = "conditions.md"
+COCO_VAL2017_IMAGE_COUNT = 5000
+COCO_VAL2017_ANNOTATIONS_SHA256 = "e8c7f7908f1d7278341fae127d0da654f102f11bd7b21d8aeefa635b8c810b6f"
+COCO_VAL2017_IMAGE_CONTENT_SHA256 = "bd62d5dd101d1d9d1192316240b4635409ef86f47007d3710dccdd22d3cb0e5e"
+COCO_VAL2017_IMAGE_IDS_SHA256 = "da6fc732d63651c32997a20b8f1197813a923613f059986297c5ddd5c6325190"
 
 
 class CompareError(Exception):
@@ -99,6 +106,17 @@ def shared_dataset(entries):
                     raise CompareError(f"{name}: incompatible accuracy dataset ({field} differs between models)")
         else:
             reference = dataset
+    if reference["total_dataset_images"] != COCO_VAL2017_IMAGE_COUNT:
+        raise CompareError("accuracy dataset is not the canonical COCO val2017 dataset")
+    if reference["annotations_sha256"] != COCO_VAL2017_ANNOTATIONS_SHA256:
+        raise CompareError("accuracy dataset annotations are not the canonical COCO val2017 annotations")
+    if reference["image_count"] == COCO_VAL2017_IMAGE_COUNT:
+        image_ids_sha256 = hashlib.sha256(
+            json.dumps(reference["image_ids"], separators=(",", ":")).encode()
+        ).hexdigest()
+        if (reference["image_content_sha256"] != COCO_VAL2017_IMAGE_CONTENT_SHA256
+                or image_ids_sha256 != COCO_VAL2017_IMAGE_IDS_SHA256):
+            raise CompareError("full-dataset accuracy identity is not canonical COCO val2017")
     return reference
 
 
