@@ -3,15 +3,18 @@
 ## Unreleased
 
 - benchmark: Compare all three models on EX3 and EX5 using one shared 720p30 feed. Publish 33 paired results with matching OSD, WebRTC and Smart Video settings, including bitrate and output-size changes. Report processing, publisher delivery and saved-clip quality separately.
-- benchmark: Publish EX3 camera counts and protocol-v2 one-camera output checks for all three EX5 YOLO flavors. Report processed FPS separately from WebRTC delivery and Smart Video clip quality.
+- benchmark: Publish no-output camera counts and one-camera output checks for all three YOLO flavors on EX3 and EX5. Report processed FPS separately from WebRTC delivery and Smart Video clip quality.
 - chore: Stop tracking the selected flavor's inference config and `config.pbtxt` copies; `tools/flavors.py use` and `bin/build.sh` generate them from `flavors/<id>/`, and the release workflow regenerates them and checks that the committed manifest, store metadata and weights license match
-- docs: Show every recorded result in the comparison notebook as text, so GitHub displays it without running code: accuracy, inference time, live camera counts with and without video outputs, output settings and what was not tested
-- docs: Add 80-class mAP, inference time and EX5 no-output camera counts to the README results table, with links to the EX3/EX5 output-qualification matrix
+- docs: Show the reference measurements in the comparison notebook as text, so GitHub displays them without running code: EX5 accuracy and inference time, EX3/EX5 no-output camera counts, one-camera visualization and recording results, output settings and what was not tested
+- docs: Add 80-class mAP, inference time and EX3/EX5 no-output camera counts to the README results table, with links to the EX3/EX5 output-qualification matrix
 - docs: Explain that the three flavors are build recipes for one AI Processor and that the top-level `configs/` and `models/` hold the selected flavor
 - docs: Replace the Mermaid diagrams, which GitHub doesn't render in notebooks, with an SVG pipeline diagram and a one-line build flow
 - test: Generate the published camera, headroom and output-screening tables from `capacity.jsonl` and check that the README and the comparison notebook quote them
 - docs: State one camera-count rule and one set of one-camera output checks in the EX3 and EX5 reports, the EX3/EX5 matrix, the README and the comparison notebook. Both reports now follow the same section order and publish their output checks in one table format; the matrix lists each station's test conditions. EX5 YOLOv10n at 720p is now marked 6†, like EX3 YOLO26n, because seven cameras passed 1 of 2 attempts
-- docs: Remove measurement dates from the public documentation
+- docs: Omit measurement dates, runtime identifiers and raw operational logs from public documentation and benchmark evidence; preserve measured values, relative timing and failed outcomes
+- docs: State source-clip and build-provenance limitations for exact reproduction of the matched output workload
+- fix: Reject missing or inconsistent accuracy dataset identities before publishing comparison reports or charts; label matching subsets and provide a results-directory-aware regeneration command
+- test: Cover mixed dataset counts, image IDs and fingerprints, invalid identities, matching subsets and preservation of existing output files on validation failure
 - test: Recompute every published camera count and one-camera output row from the evidence files using the shared rule, and check that each document quotes the same rule, output checks and † notes
 
 ## v7.0.0 - 2026-11-17

@@ -61,8 +61,11 @@ The [camera benchmarks](benchmarks/capacity/README.md) use separate **test IDs**
 so the three builds can stay installed without replacing the existing AIP.
 Each trial runs just one detector on its target device. A *profile* means
 No output, WebRTC, Smart Video, or WebRTC + Smart Video, not another AIP to
-install; output profiles enable OSD. The benchmark reports camera processing
-rate separately from the quality of the video delivered or saved.
+install. The matched one-camera screen includes OSD-on and OSD-off variants;
+`-osd` names the profiles with detection overlays enabled. The benchmark reports
+camera processing rate separately from the quality of the video delivered or
+saved. Camera-count limits apply to no-output pipelines, not to these
+one-camera output observations.
 
 ## Node-RED dashboard
 

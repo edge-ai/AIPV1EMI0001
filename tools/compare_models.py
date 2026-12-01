@@ -11,10 +11,14 @@ conditions.md in the same folder (for example: which other workloads shared the 
 
     python3 tools/compare_models.py doc/benchmarks/orin-nx-16gb-jp6.0
 
-The numbers are copied from the measurement files; nothing is estimated.
+The numbers are copied from the measurement files; nothing is estimated. Accuracy reports must use the
+canonical COCO val2017 annotations; full-dataset reports are additionally checked against the recorded
+image-content and image-ID fingerprints before they can be labeled as the full dataset.
 """
 import argparse
+import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -24,6 +28,10 @@ TENSORRT_FP16 = "TensorRT FP16"
 ONNX_RUNTIME = "ONNX Runtime CUDA FP32"
 CLASSES = ("car", "person", "truck")
 CONDITIONS = "conditions.md"
+COCO_VAL2017_IMAGE_COUNT = 5000
+COCO_VAL2017_ANNOTATIONS_SHA256 = "e8c7f7908f1d7278341fae127d0da654f102f11bd7b21d8aeefa635b8c810b6f"
+COCO_VAL2017_IMAGE_CONTENT_SHA256 = "bd62d5dd101d1d9d1192316240b4635409ef86f47007d3710dccdd22d3cb0e5e"
+COCO_VAL2017_IMAGE_IDS_SHA256 = "da6fc732d63651c32997a20b8f1197813a923613f059986297c5ddd5c6325190"
 
 
 class CompareError(Exception):
@@ -60,7 +68,56 @@ def collect(directory, root=None, flavor_ids=None):
         })
     if not entries:
         raise CompareError(f"no <flavor>-latency.json and <flavor>-accuracy.json pairs in {directory}")
+    shared_dataset(entries)
     return entries
+
+
+def shared_dataset(entries):
+    """Require a complete, identical evaluation dataset before comparing accuracy."""
+    if not entries:
+        raise CompareError("no measured flavors to compare")
+    reference = None
+    fields = ("image_count", "total_dataset_images", "annotations_sha256", "image_content_sha256", "image_ids")
+    for entry in entries:
+        name = entry["flavor"]["id"]
+        accuracy = entry["accuracy"]
+        dataset = accuracy.get("dataset") if isinstance(accuracy, dict) else None
+        if not isinstance(dataset, dict):
+            raise CompareError(f"{name}: missing accuracy dataset identity")
+        for field in fields:
+            if field not in dataset:
+                raise CompareError(f"{name}: accuracy dataset is missing {field}")
+        count, total = dataset["image_count"], dataset["total_dataset_images"]
+        if type(count) is not int or count <= 0:
+            raise CompareError(f"{name}: dataset image_count must be a positive integer")
+        if type(total) is not int or total < count:
+            raise CompareError(f"{name}: dataset total_dataset_images must be an integer >= image_count")
+        ids = dataset["image_ids"]
+        if (not isinstance(ids, list) or len(ids) != count
+                or any(type(value) is not int or value < 0 for value in ids)
+                or len(set(ids)) != count):
+            raise CompareError(f"{name}: dataset image_ids must contain image_count distinct integer IDs")
+        for field in ("annotations_sha256", "image_content_sha256"):
+            if not isinstance(dataset[field], str) or not re.fullmatch(r"[0-9a-f]{64}", dataset[field]):
+                raise CompareError(f"{name}: dataset {field} must be a SHA-256 fingerprint")
+        if reference is not None:
+            for field in fields:
+                if dataset[field] != reference[field]:
+                    raise CompareError(f"{name}: incompatible accuracy dataset ({field} differs between models)")
+        else:
+            reference = dataset
+    if reference["total_dataset_images"] != COCO_VAL2017_IMAGE_COUNT:
+        raise CompareError("accuracy dataset is not the canonical COCO val2017 dataset")
+    if reference["annotations_sha256"] != COCO_VAL2017_ANNOTATIONS_SHA256:
+        raise CompareError("accuracy dataset annotations are not the canonical COCO val2017 annotations")
+    if reference["image_count"] == COCO_VAL2017_IMAGE_COUNT:
+        image_ids_sha256 = hashlib.sha256(
+            json.dumps(reference["image_ids"], separators=(",", ":")).encode()
+        ).hexdigest()
+        if (reference["image_content_sha256"] != COCO_VAL2017_IMAGE_CONTENT_SHA256
+                or image_ids_sha256 != COCO_VAL2017_IMAGE_IDS_SHA256):
+            raise CompareError("full-dataset accuracy identity is not canonical COCO val2017")
+    return reference
 
 
 def accuracy_row(entry):
@@ -77,6 +134,7 @@ def percent(value):
 
 def summary_table(entries):
     """The comparison notebook's compact table: accuracy and FP16 time per image at the smallest and largest batch."""
+    shared_dataset(entries)
     batches = sorted({item["batch"] for entry in entries for item in entry["latency"]["results"]})
     small, large = batches[0], batches[-1]
     lines = [f"| Model | mAP 50:95, 80 classes (published) | mAP 50:95, car / person / truck "
@@ -94,6 +152,7 @@ def summary_table(entries):
 
 
 def accuracy_table(entries):
+    shared_dataset(entries)
     lines = ["| Model | Published COCO mAP 50:95 | Measured mAP 50:95 (80 classes) | AP 50 "
              "| mAP 50:95 (car, person, truck) | AP car | AP person | AP truck |",
              "|---|---:|---:|---:|---:|---:|---:|---:|"]
@@ -137,6 +196,7 @@ def precision_table(entries):
 
 
 def parity_table(entries):
+    shared_dataset(entries)
     lines = ["| Model | Batch | mAP 50:95 TensorRT FP32 | mAP 50:95 TensorRT FP16 | Difference (points) |",
              "|---|---:|---:|---:|---:|"]
     for entry in entries:
@@ -176,14 +236,19 @@ def reference_list(entries):
 
 
 def render_markdown(entries, notes=""):
-    dataset = entries[0]["accuracy"]["dataset"]
-    images = dataset["image_count"]
+    dataset = shared_dataset(entries)
+    images, total = dataset["image_count"], dataset["total_dataset_images"]
+    sample = (f"all {images} COCO val2017 images" if images == total
+              else f"{images} of {total} COCO val2017 images (subset)")
     return "\n".join([
         "# Model comparison", "",
-        f"Measured on the EdgeAI Station ({environment(entries)}). Accuracy uses {images} COCO val2017 images; "
+        f"Measured on the EdgeAI Station ({environment(entries)}). Accuracy uses {sample}; "
         "latency uses synthetic GPU-resident inputs. These are separate runs with engines built for this "
         "repository (`tools/benchmark.py` and `tools/accuracy.py`); see the measurement conditions for build provenance. "
-        "Regenerate this file with `python3 tools/compare_models.py`.", "",
+        'Regenerate this file from the repository root with `python3 tools/compare_models.py "$RESULTS"`, '
+        "setting `RESULTS` to the directory containing the JSON files.", "",
+        *(["Subset measurements are not directly comparable to the published full-COCO figures.", ""]
+          if images < total else []),
         "## Accuracy", "",
         "mAP 50:95 is the metric Ultralytics reports on COCO val2017. Values are percentages of the "
         "TensorRT FP16 engine; the published column is the reference recorded in each flavor's `flavor.json`. "
@@ -207,6 +272,7 @@ def render_markdown(entries, notes=""):
 
 
 def render_chart(entries, path):
+    dataset = shared_dataset(entries)
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -233,14 +299,16 @@ def render_chart(entries, path):
     positions = range(len(names))
     bars = right.bar([x - 0.2 for x in positions], measured, 0.4, label="measured, TensorRT FP16", color=colors[0])
     right.bar_label(bars, fmt="%.1f", fontsize=8, padding=1)
-    known = [(x, value) for x, value in zip(positions, published) if value is not None]
+    full_dataset = dataset["image_count"] == dataset["total_dataset_images"]
+    known = [(x, value) for x, value in zip(positions, published) if value is not None and full_dataset]
     if known:
         bars = right.bar([x + 0.2 for x, _ in known], [value for _, value in known], 0.4,
                          label="published by the authors", color=colors[1])
         right.bar_label(bars, fmt="%.1f", fontsize=8, padding=1)
     right.set_xticks(list(positions), names)
     right.set_ylabel("COCO val2017 mAP 50:95 (higher is better)")
-    right.set_title("Accuracy, 80 COCO classes")
+    right.set_title("Accuracy, 80 COCO classes" if full_dataset
+                    else f"Accuracy, {dataset['image_count']}/{dataset['total_dataset_images']} images (subset)")
     right.set_ylim(0, right.get_ylim()[1] * 1.15)
     right.legend(ncol=2, loc="upper center")
     figure.tight_layout()
@@ -255,17 +323,18 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         entries = collect(args.directory, args.root)
-    except (CompareError, flavors.FlavorError) as error:
+        directory = Path(args.directory)
+        report = render_markdown(entries, conditions(directory))
+        (directory / "comparison.md").write_text(report)
+        print(f"Wrote {directory / 'comparison.md'}")
+        try:
+            render_chart(entries, directory / "comparison.png")
+            print(f"Wrote {directory / 'comparison.png'}")
+        except ModuleNotFoundError:
+            print("matplotlib is not installed: comparison.png was not written", file=sys.stderr)
+    except (CompareError, flavors.FlavorError, OSError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1
-    directory = Path(args.directory)
-    (directory / "comparison.md").write_text(render_markdown(entries, conditions(directory)))
-    print(f"Wrote {directory / 'comparison.md'}")
-    try:
-        render_chart(entries, directory / "comparison.png")
-        print(f"Wrote {directory / 'comparison.png'}")
-    except ModuleNotFoundError:
-        print("matplotlib is not installed: comparison.png was not written", file=sys.stderr)
     return 0
 
 

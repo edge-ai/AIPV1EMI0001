@@ -756,7 +756,7 @@ class SmartVideoProbeTests(unittest.TestCase):
             capacity.finish_webrtc_probe(process, tiler=(640, 360))
         self.assertTrue(capacity.finish_webrtc_probe(process, tiler=(1280, 720))["pass"])
 
-    def test_packet_continuity_reports_the_issue_964_gap_and_a_non_keyframe_start(self):
+    def test_packet_continuity_reports_large_gaps_and_a_non_keyframe_start(self):
         whole = capacity.packet_continuity(packets(270))
         self.assertTrue(whole["first_packet_keyframe"])
         self.assertAlmostEqual(whole["max_gap_seconds"], 1 / 30, places=5)
@@ -810,8 +810,9 @@ class SmartVideoProbeTests(unittest.TestCase):
 
 
 class CapacityPlanTests(unittest.TestCase):
-    def test_paired_results_reject_changed_source_settings_and_missing_cases(self):
-        config = capacity.parse_profile("webrtc-osd-1M")
+    @staticmethod
+    def matched_pair(profile):
+        config = capacity.parse_profile(profile)
         pipeline = capacity.pipeline_setup("test", config, {"pk": "one"}, ["cam1"], matched=True)["pipeline"]
         setup = {"source": {"file_sha256": "a" * 64, **capacity.MATCHED_INPUT},
                  "pipeline": capacity.matched_parameters(pipeline)}
@@ -819,11 +820,16 @@ class CapacityPlanTests(unittest.TestCase):
                 "protocol": capacity.PROTOCOL, "device": "EX3", "model_verified": True, "aip": {"version": "7.0.0"},
                 "trial": {"n": 1, "pass": False, "min_fps": 30, "warmup_seconds": 45, "window_seconds": 120,
                           "interval_seconds": 5, "matched_setup": setup,
-                          "webrtc_delivery": {"codec": "h264", "width": 1280, "height": 720,
+                          "webrtc_delivery": {"codec": "h264", "width": config.tiler[0], "height": config.tiler[1],
                                               "delivered_fps": 27, "max_gap_seconds": 0.133}}}
         right = deepcopy(left)
         right["device"] = "EX5"
-        self.assertIn("Fail; 30.00 processed FPS; 27.00 delivered FPS", capacity.matched_comparison([left], [right]))
+        return left, right
+
+    def test_paired_results_reject_changed_source_settings_and_missing_cases(self):
+        left, right = self.matched_pair("webrtc-osd-1M")
+        self.assertIn("30.00 processed FPS; 27.00 delivered FPS, 133 ms max gap; Target missed",
+                      capacity.matched_comparison([left], [right]))
         for field, value in (("file_sha256", "b" * 64), ("file_sha256", None)):
             changed = deepcopy(right)
             changed["trial"]["matched_setup"]["source"][field] = value
@@ -847,6 +853,49 @@ class CapacityPlanTests(unittest.TestCase):
             capacity.matched_comparison([left], [right, {**changed, "profile": "webrtc-osd-4M"}])
         with self.assertRaisesRegex(capacity.CapacityError, "same model/profile cases"):
             capacity.matched_comparison([left], [{**right, "model": "yolov7"}])
+
+    def test_matched_report_keeps_achieved_rate_separate_from_target_and_gaps(self):
+        for fps, gap, passed in ((28.5, 0.1, False), (30, 0.2, False), (30, 0.033333, True)):
+            with self.subTest(fps=fps, gap=gap):
+                left, right = self.matched_pair("webrtc-osd-640x360")
+                for row in (left, right):
+                    row["trial"]["webrtc_delivery"].update(delivered_fps=fps, max_gap_seconds=gap)
+                    row["trial"]["pass"] = passed
+                report = capacity.matched_comparison([left], [right])
+                self.assertIn(f"| YOLO26n | 640x360 | {fps:.2f} | {fps:.2f} |", report)
+                self.assertIn(f"{fps:.2f} delivered FPS, {gap * 1000:.0f} ms max gap; "
+                              f"Target {'met' if passed else 'missed'}", report)
+                self.assertNotIn("Fail;", report)
+
+    def test_preview_summary_does_not_mix_bitrates_or_recording_load(self):
+        pairs = [self.matched_pair(profile) for profile in ("webrtc-osd", "webrtc-osd-4M")]
+        left, right = map(list, zip(*pairs))
+        for rows in (left, right):
+            rows[1]["trial"]["webrtc_delivery"]["delivered_fps"] = 28.5
+        report = capacity.matched_comparison(left, right)
+        preview = report.split("### Visualization throughput", 1)[1].split("### Target qualification", 1)[0]
+        self.assertIn("| YOLO26n | 1280x720 | 27.00 | 27.00 |", preview)
+        self.assertNotIn("28.50", preview)
+        self.assertIn("28.50 delivered FPS", report)
+
+    def test_matched_recording_report_shows_rate_gaps_and_keyframes(self):
+        left, right = self.matched_pair("webrtc+evt-osd")
+        for row in (left, right):
+            row["trial"]["smart_video"] = {
+                "pre_duration_ms": 3000, "post_duration_ms": 6000, "max_duration_ms": 10000,
+                "trigger_interval_seconds": 30,
+                "clips": [
+                    {"codec": "h264", "width": 1280, "height": 720, "decoded_fps": 27.29,
+                     "max_gap_seconds": 0.933333, "first_packet_keyframe": True,
+                     "fps_pass": False, "continuity_pass": False},
+                    {"codec": "h264", "width": 1280, "height": 720, "decoded_fps": 30,
+                     "max_gap_seconds": 0.033333, "first_packet_keyframe": False,
+                     "fps_pass": True, "continuity_pass": False},
+                ],
+            }
+        report = capacity.matched_comparison([left], [right])
+        self.assertIn("0/2 clips qualified, 27.29-30.00 decoded FPS, 933 ms max gap, 1/2 keyframe starts", report)
+        self.assertNotIn("### Visualization throughput", report)
 
     def test_model_names_match_flavors_and_identify_the_aip(self):
         for flavor_id in flavors.flavor_ids(ROOT):
@@ -965,7 +1014,7 @@ class CapacityPlanTests(unittest.TestCase):
         for trial in trials:
             attempts = trial.get("attempts") or [trial]
             for attempt in attempts:
-                with self.subTest(pipeline=attempt["pipeline"]):
+                with self.subTest(observation=attempt["observation_id"]):
                     capacity.require_valid_trial(attempt)
                     judged = capacity.evaluate(attempt["samples"], attempt["n"])
                     self.assertEqual(judged["pass"], attempt["pass"])
@@ -975,8 +1024,8 @@ class CapacityPlanTests(unittest.TestCase):
         for result in (row for row in records if row["kind"] == "capacity"):
             with self.subTest(model=result["model"], profile=result["profile"]):
                 boundary = {trial["n"]: trial for trial in trials
-                            if (trial["run"], trial["model"], trial["profile"]) ==
-                            (result["run"], result["model"], result["profile"])}
+                            if (trial["trial_group"], trial["model"], trial["profile"]) ==
+                            (result["trial_group"], result["model"], result["profile"])}
                 self.assertTrue(boundary[result["capacity"]]["pass"])
                 if result["bounded"]:
                     self.assertFalse(boundary[result["capacity"] + 1]["pass"])
@@ -1002,7 +1051,7 @@ class CapacityPlanTests(unittest.TestCase):
         for check in data["checks"]:
             probe, record = check["probe"], check["result"]
             trial = record["trial"]
-            with self.subTest(pipeline=probe["pipeline_pk"]):
+            with self.subTest(observation=trial["observation_id"]):
                 self.assertEqual((probe["profile"], probe["n"]), (record["profile"], trial["n"]))
                 self.assertEqual((trial["warmup_seconds"], trial["window_seconds"]), (30, 90))
                 if probe["harness_rc"] == 0:
@@ -1017,8 +1066,8 @@ class CapacityPlanTests(unittest.TestCase):
                         capacity.require_valid_trial(trial)
                     failures.append(check)
                 for path, output in probe["mtx_paths"].items():
-                    self.assertTrue(probe["paths_matched_by_pk"])
-                    self.assertTrue(path.startswith(probe["pipeline_pk"]))
+                    self.assertTrue(probe["publisher_matched_to_pipeline"])
+                    self.assertEqual(path, "slot_2")
                     if output["ffprobe"]["rc"] == 0:
                         stream = output["ffprobe"]["stream"]
                         self.assertEqual((stream["width"], stream["height"]),

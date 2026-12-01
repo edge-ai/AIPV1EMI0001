@@ -1,5 +1,4 @@
 {
-  "utc": "2026-11-17T12:40:02.367532+00:00",
   "flavor": "yolov10",
   "reference_coco_map_50_95": 38.5,
   "dataset": {

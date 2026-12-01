@@ -18,7 +18,9 @@ sys.path.insert(0, str(ROOT / "tests"))
 import capacity  # noqa: E402
 import compare_models  # noqa: E402
 import flavors  # noqa: E402
-from public_reference import assert_no_private_references  # noqa: E402
+from public_reference import (  # noqa: E402
+    MEASUREMENT_DATE_PATTERN, assert_no_private_references, assert_public_evidence,
+)
 
 RESULTS = ROOT / "doc/benchmarks/orin-nx-16gb-jp6.0"
 EX3_RESULTS = ROOT / "doc/benchmarks/orin-nano-8gb-jp6.0"
@@ -28,17 +30,12 @@ BASELINE_COLUMNS = [("720p", "base"), ("1080p", "base")]
 V2_EX3_FILES = ("capacity-protocol-v2.jsonl", "capacity-protocol-v2-recheck.jsonl",
                 "capacity-boundary-v2.jsonl")
 MATRIX = ROOT / "doc/benchmarks/capacity/README.md"
-# Each station's no-output evidence and the one-camera output runs it publishes.
+# No-output evidence stays separate from the matched one-camera output screen.
 STATIONS = {
-    "EX5": {"results": RESULTS, "no_output": ("capacity.jsonl",), "tags": ("720p", "1080p"),
-            "outputs": ("capacity-output-v2.jsonl",), "output_stage": "single-camera-screening"},
-    "EX3": {"results": EX3_RESULTS, "no_output": V2_EX3_FILES, "tags": ("720p",),
-            "outputs": V2_EX3_FILES[:2], "output_stage": "capacity"},
+    "EX5": {"results": RESULTS, "no_output": ("capacity.jsonl",), "tags": ("720p", "1080p")},
+    "EX3": {"results": EX3_RESULTS, "no_output": V2_EX3_FILES, "tags": ("720p",)},
 }
 COUNT_WORDS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}
-PROFILE_LABELS = {"webrtc-osd": "WebRTC", "evt-osd": "Smart Video", "webrtc+evt-osd": "WebRTC + Smart Video"}
-OUTPUT_HEADER = ("| Model | Profile | Runs | Processed FPS (minimum) | WebRTC publisher | Smart Video clips "
-                 "| Result |")
 
 
 def notebook(name):
@@ -90,45 +87,6 @@ def base_attempts(records, model, tag):
                          if (attempt["warmup_seconds"], attempt["window_seconds"]) == (
                              capacity.WARMUP_SECONDS, capacity.WINDOW_SECONDS)]
     return attempts
-
-
-def output_runs(station, model, profile):
-    spec = STATIONS[station]
-    return [row.get("trial", row) for row in station_records(station, spec["outputs"])
-            if row["kind"] in ("trial", "fixed") and row["stage"] == spec["output_stage"]
-            and (row["model"], row["profile"]) == (model, profile) and row.get("trial", row)["n"] == 1]
-
-
-def meets_output_checks(run):
-    checks = [run["min_fps"] >= capacity.PASS_FPS]
-    if run.get("webrtc_delivery"):
-        delivery = run["webrtc_delivery"]
-        checks += [delivery["delivered_fps"] >= capacity.PASS_FPS, capacity.gap_ok(delivery["max_gap_seconds"])]
-    for clip in (run.get("smart_video") or {}).get("clips", []):
-        checks += [clip["codec"] == "h264", clip["decoded_fps"] >= capacity.PASS_FPS,
-                   clip["first_packet_keyframe"], capacity.gap_ok(clip["max_gap_seconds"])]
-    return all(checks)
-
-
-def output_row(model, profile, runs):
-    def fps_range(values):
-        low, high = f"{min(values):.2f}", f"{max(values):.2f}"
-        return low if low == high else f"{low}–{high}"
-
-    def largest_gap(values):
-        return f"{round(max(values) * 1000)} ms maximum gap"
-
-    deliveries = [run["webrtc_delivery"] for run in runs if run.get("webrtc_delivery")]
-    clips = [clip for run in runs for clip in (run.get("smart_video") or {}).get("clips", [])]
-    webrtc = (f"{fps_range([d['delivered_fps'] for d in deliveries])} FPS; "
-              f"{largest_gap([d['max_gap_seconds'] for d in deliveries])}") if deliveries else "—"
-    smart_video = (f"{sum(clip['decoded_fps'] >= capacity.PASS_FPS for clip in clips)}/{len(clips)} at "
-                   f"{capacity.PASS_FPS:g}+ FPS ({fps_range([clip['decoded_fps'] for clip in clips])}); "
-                   f"{sum(clip['first_packet_keyframe'] for clip in clips)}/{len(clips)} keyframe starts; "
-                   f"{largest_gap([clip['max_gap_seconds'] for clip in clips])}") if clips else "—"
-    result = "Passed" if all(run["pass"] for run in runs) else "Not qualified"
-    return (f"| {capacity.MODEL_NAMES[model]} | {PROFILE_LABELS[profile]} | {len(runs)} | "
-            f"{min(run['min_fps'] for run in runs):.2f} | {webrtc} | {smart_video} | {result} |")
 
 
 def table_rows(table):
@@ -200,7 +158,7 @@ class PublishedContentTests(unittest.TestCase):
                          "Triton's dynamic batching"):
             self.assertIn(expected, lesson)
 
-    def test_supported_matrix_does_not_relabel_historical_output_results(self):
+    def test_capacity_matrix_does_not_turn_output_rates_into_camera_limits(self):
         readme = (ROOT / "README.md").read_text()
         plan = (ROOT / "doc/benchmarks/capacity/README.md").read_text()
         comparison = markdown("04-compare-models.ipynb")
@@ -211,13 +169,11 @@ class PublishedContentTests(unittest.TestCase):
         counts = {row[0]: row[1] for row in baseline}
         v2_records = [row for name in V2_EX3_FILES for row in capacity.load(EX3_RESULTS / name)]
         ex3_counts = {row[0]: row[1:] for row in table_rows(capacity.camera_table(
-            v2_records, columns=[("720p", profile) for profile in ("base", *capacity.CAPACITY_PROFILES)]))}
+            v2_records, columns=[("720p", "base")]))}
         self.assertEqual(len(table_rows("| Device |" + table)), 2 * len(self.by_id))
         for line in table_rows("| Device |" + table):
             device, model, *cells = line
-            expected = ([counts[model], "At least 1 (screened)",
-                         "At least 1 (screened)", "At least 1 (screened)"]
-                        if device.startswith("EX5") else ex3_counts[model])
+            expected = [counts[model]] if device.startswith("EX5") else ex3_counts[model]
             self.assertEqual(cells, expected)
         for text in (readme, comparison):
             headers = [line.lower() for line in text.splitlines() if line.startswith("|")]
@@ -321,38 +277,50 @@ class PublishedContentTests(unittest.TestCase):
                             for text in (matrix, readme, cameras_cell):
                                 self.assertIn(f"{station} {note}", normalized(text))
 
-    def test_one_camera_output_tables_apply_the_same_checks(self):
+    def test_one_camera_output_tables_show_matched_visualization_rates(self):
         criteria = normalized(output_criteria())
         self.assertIn(criteria, normalized(MATRIX.read_text()))
         for station, spec in STATIONS.items():
             report = (spec["results"] / "capacity.md").read_text()
-            section = report.split("## Protocol v2: one-camera output checks", 1)[1].split("\n## ", 1)[0]
+            section = report.split("## One-camera visualization and recording", 1)[1].split("\n## ", 1)[0]
             self.assertIn(criteria, normalized(section))
-            table = OUTPUT_HEADER + section.split(OUTPUT_HEADER, 1)[1].split("\n\n", 1)[0]
-            self.assertEqual(len(table_rows(table)), len(self.by_id) * len(PROFILE_LABELS))
+            rows = capacity.load(MATRIX.parent / f"matched-{station.lower()}.jsonl")
+            profiles = ("webrtc-osd-640x360", "webrtc-osd", "webrtc-osd-1920x1080")
             for model in self.by_id:
-                for profile in PROFILE_LABELS:
-                    runs = output_runs(station, model, profile)
-                    with self.subTest(station=station, model=model, profile=profile):
-                        self.assertTrue(runs)
-                        for run in runs:
-                            self.assertEqual((run["warmup_seconds"], run["window_seconds"]),
-                                             (capacity.WARMUP_SECONDS, capacity.WINDOW_SECONDS))
-                            self.assertEqual(bool(run.get("webrtc_delivery")), "webrtc" in profile)
-                            self.assertEqual(bool((run.get("smart_video") or {}).get("clips")), "evt" in profile)
-                            config = capacity.parse_profile(profile)
-                            settings = run["output_settings"]
-                            self.assertEqual((settings["webrtc"], settings["eventrec"], settings["osd"],
-                                              settings["bitrate"], tuple(settings["tiler"])),
-                                             (config.webrtc, config.eventrec, config.osd, config.bitrate, config.tiler))
-                            if config.eventrec:
-                                timings = run["smart_video"]
-                                self.assertEqual((timings["pre_duration_ms"], timings["post_duration_ms"],
-                                                  timings["max_duration_ms"], timings["trigger_interval_seconds"]),
-                                                 (capacity.SMART_PRE_MS, capacity.SMART_POST_MS,
-                                                  capacity.SMART_MAX_MS, capacity.SMART_TRIGGER_SECONDS))
-                            self.assertEqual(run["pass"], meets_output_checks(run))
-                        self.assertIn(output_row(model, profile, runs), table)
+                with self.subTest(station=station, model=model):
+                    rates = [next(r["trial"]["webrtc_delivery"]["delivered_fps"] for r in rows
+                                  if (r["model"], r["profile"]) == (model, profile)) for profile in profiles]
+                    self.assertIn(f"| {capacity.MODEL_NAMES[model]} | "
+                                  + " | ".join(f"{rate:.2f}" for rate in rates) + " |", section)
+            self.assertIn("../capacity/matched.md", section)
+
+    def test_visualization_summaries_use_measured_rates_not_binary_failures(self):
+        rows = capacity.load(MATRIX.parent / "matched-ex3.jsonl")
+        summaries = [normalized(text) for text in (
+            (ROOT / "README.md").read_text(), MATRIX.read_text(),
+            (MATRIX.parent / "matched.md").read_text(), markdown("04-compare-models.ipynb"))]
+        for profile in ("webrtc-osd-640x360", "webrtc-osd", "webrtc-osd-1920x1080"):
+            rates = [r["trial"]["webrtc_delivery"]["delivered_fps"] for r in rows if r["profile"] == profile]
+            width, height = capacity.parse_profile(profile).tiler
+            for summary in summaries:
+                self.assertIn(f"{min(rates):.2f}–{max(rates):.2f} FPS at {width}×{height}", summary)
+        best = max(r["trial"]["webrtc_delivery"]["delivered_fps"] for r in rows if "webrtc" in r["profile"])
+        for summary in summaries[1:]:
+            self.assertIn(f"**{best:.2f} FPS**", summary)
+        for summary in summaries:
+            self.assertIn("publisher", summary)
+            self.assertIn("browser", summary)
+            self.assertIn("sustainable", summary)
+            self.assertNotIn("At least 1 (screened)", summary)
+            self.assertNotIn("Not qualified at 1", summary)
+
+    def test_matched_report_states_observation_and_reproducibility_limits(self):
+        report = (MATRIX.parent / "matched.md").read_text()
+        self.assertIn("Each row is one valid observation on each station", report)
+        self.assertIn("independent runs and longer publisher and browser measurements", report)
+        self.assertIn("source clip is not distributed", report)
+        self.assertIn("immutable container digest", report)
+        self.assertIn("exact-workload reproduction", report)
 
     def test_matched_table_uses_measured_pairs_and_all_enabled_output_checks(self):
         folder = MATRIX.parent
@@ -407,28 +375,24 @@ class PublishedContentTests(unittest.TestCase):
             self.assertIn(f"| {label} | " + " | ".join(f"{sum(c)}/{len(c)}" for c in counts) + " |", report)
 
     def test_recording_deficit_table_uses_saved_one_camera_clips(self):
-        records = [row for name in V2_EX3_FILES[:2] for row in capacity.load(EX3_RESULTS / name)]
+        records = capacity.load(MATRIX.parent / "matched-ex3.jsonl")
         report = (EX3_RESULTS / "capacity.md").read_text()
         all_clips = []
         for model in self.by_id:
-            rows = [row for row in records if row["kind"] == "trial" and row["model"] == model
-                    and row["profile"] == "evt-osd" and row["n"] == 1]
-            self.assertEqual(len(rows), 2)
-            clips = [clip for row in rows for clip in row["smart_video"]["clips"]]
+            rows = [row["trial"] for row in records if row["model"] == model and row["profile"] == "evt-osd"]
+            self.assertEqual(len(rows), 1)
+            clips = rows[0]["smart_video"]["clips"]
             all_clips.extend(clips)
-            inference = [row["mean_fps"] for row in rows]
             decoded = [clip["decoded_fps"] for clip in clips]
-            self.assertIn(f"| {capacity.MODEL_NAMES[model]} | {min(inference):.2f}-{max(inference):.2f} | "
+            self.assertIn(f"| {capacity.MODEL_NAMES[model]} | {rows[0]['min_fps']:.2f} | "
                           f"{min(decoded):.2f}-{max(decoded):.2f} | "
                           f"{sum(fps < capacity.PASS_FPS for fps in decoded)}/{len(clips)} |", report)
             for clip in clips:
-                self.assertEqual(clip["packets"], clip["decoded_frames"])
+                self.assertAlmostEqual(clip["decoded_fps"], clip["decoded_frames"] / clip["duration_seconds"])
         failed = sum(clip["decoded_fps"] < capacity.PASS_FPS for clip in all_clips)
-        claim = f"{failed} of {len(all_clips)}"
-        for path in (EX3_RESULTS / "capacity.md", ROOT / "doc/benchmarks/capacity/README.md"):
-            self.assertIn(claim, path.read_text())
+        self.assertIn(f"{failed} of {len(all_clips)}", report)
 
-    def test_ex3_results_and_evidence_are_published_consistently(self):
+    def test_earlier_ex3_evidence_is_retained_without_competing_output_headlines(self):
         report = (EX3_RESULTS / "capacity.md").read_text()
         matrix = (ROOT / "doc/benchmarks/capacity/README.md").read_text()
         comparison = markdown("04-compare-models.ipynb")
@@ -442,8 +406,11 @@ class PublishedContentTests(unittest.TestCase):
         self.assertIn("](capacity.jsonl)", report)
         self.assertIn("| YOLO26n | 5 | Not qualified at 1 | 3† | Not qualified at 1 |", table)
         self.assertIn("WEBRTC + SMART VIDEO", report.upper())
+        self.assertIn("(matched.md", matrix)
+        self.assertIn("capacity/matched.md", comparison)
         for text in (matrix, comparison):
-            self.assertIn("capacity.md#earlier-measurements-protocol-v1)", text)
+            self.assertNotIn("capacity.md#earlier-measurements-protocol-v1)", text)
+        self.assertNotIn("## Earlier measurements (protocol v1)", report)
         self.assertEqual({(row["device"], row["protocol"]) for row in records},
                          {("ex3-orin-nano-8gb-15w", "webrtc-smart-video-v1")})
         self.assertEqual({row["model"] for row in records if row["kind"] in {"trial", "fixed"}},
@@ -451,7 +418,7 @@ class PublishedContentTests(unittest.TestCase):
 
     def test_ex3_six_camera_report_counts_attempts_not_search_summaries(self):
         report = (EX3_RESULTS / "capacity.md").read_text()
-        all_attempts = []
+        all_attempts, observation_ids = [], []
         for name in V2_EX3_FILES:
             attempts = []
             for row in capacity.load(EX3_RESULTS / name):
@@ -464,13 +431,14 @@ class PublishedContentTests(unittest.TestCase):
                 attempts.extend(trial.get("attempts", [trial]))
             self.assertTrue(attempts, name)
             for attempt in attempts:
+                observation_ids.append((name, attempt["observation_id"]))
                 self.assertEqual(len(attempt["per_input_fps"]), 6)
                 self.assertEqual(min(attempt["per_input_fps"].values()), attempt["min_fps"])
                 self.assertEqual(attempt["pass"], attempt["min_fps"] >= capacity.PASS_FPS)
             results = ", ".join(f"{a['min_fps']:.2f} {'pass' if a['pass'] else 'fail'}" for a in attempts)
             self.assertIn(f"]({name}) | {results} | {sum(a['pass'] for a in attempts)}/{len(attempts)} |", report)
             all_attempts.extend(attempts)
-        self.assertEqual(len({a["started"] for a in all_attempts}), len(all_attempts))
+        self.assertEqual(len(set(observation_ids)), len(all_attempts))
         self.assertIn(f"{sum(a['pass'] for a in all_attempts)} of {len(all_attempts)} attempts passed", report)
 
     def test_the_recorded_summary_is_visible_without_running_the_comparison(self):
@@ -517,8 +485,23 @@ class PublishedContentTests(unittest.TestCase):
             self.assertIn("license", text.lower())
             self.assertNotIn("(recommended)", text)
             self.assertNotIn("a good first build", text)
-        self.assertIn("all nine one-camera model/profile checks passed", readme)
         self.assertIn("multi-camera output limits have not been established", readme)
+
+    def test_evidence_hygiene_rejects_operational_metadata_but_keeps_relative_measurements(self):
+        for value in ({"trial": {"started": "omitted"}}, {"clock_unix": 1_700_000_000},
+                      {"unlabeled_clock_value": 1_700_000_000},
+                      {"samples": [{"t": 1_700_000_000}]}, {"notes": "2000-01-01"},
+                      {"notes": "11/30/2026"}, {"notes": "2026/11/30"},
+                      {"notes": "Nov 2026"}, {"notes": "november 2026"},
+                      {"notes": "2026-11-30T09:30"},
+                      {"logs": ["[PID 123] encoder error"]}):
+            with self.subTest(value=value):
+                with self.assertRaises(AssertionError):
+                    assert_public_evidence(self, value, "synthetic evidence")
+        assert_public_evidence(self, {
+            "observation_id": 1, "trial_group": 1, "samples": [{"t": 5.125, "fps": 28.8}],
+            "sampling_duration_seconds": 120.1, "pass": False,
+        }, "synthetic evidence")
 
     def test_recorded_files_are_public_material(self):
         for path in sorted((*RESULTS.rglob("*"), *EX3_RESULTS.rglob("*"), *MATRIX.parent.iterdir())):
@@ -526,17 +509,19 @@ class PublishedContentTests(unittest.TestCase):
                 text = path.read_text()
                 assert_no_private_references(self, text, path.name)
                 self.assertNotIn("/tmp/", text, path.name)
+                if path.suffix == ".json":
+                    assert_public_evidence(self, json.loads(text), path.name)
+                elif path.suffix == ".jsonl":
+                    for line in text.splitlines():
+                        assert_public_evidence(self, json.loads(line), path.name)
 
     def test_training_docs_omit_measurement_dates(self):
         paths = [ROOT / "README.md", *sorted((ROOT / "doc").rglob("*.md")),
                  *sorted(NOTEBOOKS.glob("*.ipynb"))]
-        months = "January|February|March|April|May|June|July|August|September|October|November|December"
-        date_pattern = (r"(?i:\b(?:20\d{2}-\d{2}-\d{2}|\d{1,2}\s+[a-z]+\s+20\d{2}|exact dates)\b)"
-                        rf"|\b\d{{1,2}}(?:[–-]\d{{1,2}})?\s+(?:{months})\b|\b(?:{months})\s+\d{{1,2}}\b|\bJST\b")
         for path in paths:
             with self.subTest(path=path.relative_to(ROOT)):
                 text = markdown(path.name) if path.suffix == ".ipynb" else path.read_text()
-                self.assertNotRegex(text, date_pattern)
+                self.assertNotRegex(text, MEASUREMENT_DATE_PATTERN)
 
     def test_the_chart_and_the_conditions_are_recorded(self):
         for name in ("comparison.png", "comparison.md", "conditions.md"):

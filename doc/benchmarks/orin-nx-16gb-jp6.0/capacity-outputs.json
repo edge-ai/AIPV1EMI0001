@@ -1,7 +1,7 @@
 {
   "scope": "YOLO26n WebRTC diagnostics, separate from the 120-second capacity searches.",
   "method": "30-second warm-up, up to 90-second FPS sampling; RTSP ffprobe and frame extraction, not a WebRTC browser viewer or protocol-v2 delivery qualification.",
-  "redactions": "Docker stderr and diagnostic-frame filenames are omitted. source_sha256 identifies the original input files, not this WebRTC subset.",
+  "evidence_scope": "Source hashes identify the raw diagnostic inputs; this file contains their WebRTC subset.",
   "source_sha256": {
     "verify-probes.jsonl": "6e956d53cf7c277e8fbba13812c43a2fd31dbd663b48a903c8cb484575f45ba5",
     "verify.jsonl": "de7244bff81551ca935cf535e439cc8afa442f3cc99ee1fe64ba4031e5fb45b3"
@@ -11,9 +11,7 @@
       "probe": {
         "profile": "webrtc-osd-1M",
         "n": 1,
-        "pipeline_pk": "01M7RT0WH61Y9CWQZB1BN36XJS",
-        "t": "2026-11-19T02:26:52Z",
-        "paths_matched_by_pk": false,
+        "publisher_matched_to_pipeline": false,
         "mtx_paths": {},
         "harness_rc": 1
       },
@@ -23,11 +21,9 @@
         "model": "yolo26",
         "profile": "webrtc-osd-1M",
         "camera_tag": "720p",
-        "run": "11190226898d",
+        "trial_group": 1,
         "aip": {
-          "unique_id": "AIPV1EMI9026",
           "version": "7.0.0",
-          "pk": "01M7Q90YJT7G1ENP31510R38BJ",
           "name": "YOLO26n capacity test",
           "model": "YOLO26n",
           "batch_size": null
@@ -39,13 +35,10 @@
           "model": "yolo26",
           "profile": "webrtc-osd-1M",
           "n": 1,
-          "pipeline": "cap-11190226898d-yolo26-webrtc-osd-1M-n1-t01",
-          "started": "2026-11-19T02:26:26Z",
-          "run": "11190226898d",
+          "observation_id": 1,
+          "trial_group": 1,
           "aip": {
-            "unique_id": "AIPV1EMI9026",
             "version": "7.0.0",
-            "pk": "01M7Q90YJT7G1ENP31510R38BJ",
             "name": "YOLO26n capacity test",
             "model": "YOLO26n",
             "batch_size": null
@@ -184,7 +177,7 @@
           },
           "error": "camera 0 has no fresh pipeline_perf_fps_average_10sec metric; cannot measure inference capacity",
           "cleanup_errors": [
-            "stopping the pipeline: POST /pipeline/01M7RT0WH61Y9CWQZB1BN36XJS/stop returned 422: {'timestamp': '2026-11-19T02:27:35.564486+00:00', 'error_code': 'E3307', 'message': 'Pipeline is not running', 'detail': 'Pipeline \"cap-11190226898d-yolo26-webrtc-osd-1M-n1-t01\" is already stopped. Pipeline UUID: 01M7RT0WH61Y9CWQZB1BN36XJS'}"
+            "Pipeline stop returned HTTP 422 (E3307: Pipeline is not running)."
           ]
         }
       }
@@ -193,9 +186,7 @@
       "probe": {
         "profile": "webrtc-osd-1M",
         "n": 1,
-        "pipeline_pk": "01M7RTVZRTCPEYCC74PVX05FSK",
-        "t": "2026-11-19T02:41:40Z",
-        "paths_matched_by_pk": false,
+        "publisher_matched_to_pipeline": false,
         "mtx_paths": {},
         "harness_rc": 1,
         "attempt": 1,
@@ -210,11 +201,9 @@
         "model": "yolo26",
         "profile": "webrtc-osd-1M",
         "camera_tag": "720p",
-        "run": "111902416c86",
+        "trial_group": 2,
         "aip": {
-          "unique_id": "AIPV1EMI9026",
           "version": "7.0.0",
-          "pk": "01M7Q90YJT7G1ENP31510R38BJ",
           "name": "YOLO26n capacity test",
           "model": "YOLO26n",
           "batch_size": null
@@ -226,13 +215,10 @@
           "model": "yolo26",
           "profile": "webrtc-osd-1M",
           "n": 1,
-          "pipeline": "cap-111902416c86-yolo26-webrtc-osd-1M-n1-t01",
-          "started": "2026-11-19T02:41:14Z",
-          "run": "111902416c86",
+          "observation_id": 2,
+          "trial_group": 2,
           "aip": {
-            "unique_id": "AIPV1EMI9026",
             "version": "7.0.0",
-            "pk": "01M7Q90YJT7G1ENP31510R38BJ",
             "name": "YOLO26n capacity test",
             "model": "YOLO26n",
             "batch_size": null
@@ -376,9 +362,7 @@
       "probe": {
         "profile": "webrtc-osd-1M",
         "n": 1,
-        "pipeline_pk": "01M7RTZDBCN2WJ8E7XX36GAJJG",
-        "t": "2026-11-19T02:43:32Z",
-        "paths_matched_by_pk": false,
+        "publisher_matched_to_pipeline": false,
         "mtx_paths": {},
         "harness_rc": 1,
         "attempt": 2,
@@ -393,11 +377,9 @@
         "model": "yolo26",
         "profile": "webrtc-osd-1M",
         "camera_tag": "720p",
-        "run": "11190242b4a1",
+        "trial_group": 3,
         "aip": {
-          "unique_id": "AIPV1EMI9026",
           "version": "7.0.0",
-          "pk": "01M7Q90YJT7G1ENP31510R38BJ",
           "name": "YOLO26n capacity test",
           "model": "YOLO26n",
           "batch_size": null
@@ -409,13 +391,10 @@
           "model": "yolo26",
           "profile": "webrtc-osd-1M",
           "n": 1,
-          "pipeline": "cap-11190242b4a1-yolo26-webrtc-osd-1M-n1-t01",
-          "started": "2026-11-19T02:43:06Z",
-          "run": "11190242b4a1",
+          "observation_id": 3,
+          "trial_group": 3,
           "aip": {
-            "unique_id": "AIPV1EMI9026",
             "version": "7.0.0",
-            "pk": "01M7Q90YJT7G1ENP31510R38BJ",
             "name": "YOLO26n capacity test",
             "model": "YOLO26n",
             "batch_size": null
@@ -559,9 +538,7 @@
       "probe": {
         "profile": "webrtc-osd",
         "n": 1,
-        "pipeline_pk": "01M7RV9Q00V2CT11TGQKH7NN9E",
-        "t": "2026-11-19T02:49:10Z",
-        "paths_matched_by_pk": false,
+        "publisher_matched_to_pipeline": false,
         "mtx_paths": {},
         "harness_rc": 1,
         "attempt": 1,
@@ -576,11 +553,9 @@
         "model": "yolo26",
         "profile": "webrtc-osd",
         "camera_tag": "720p",
-        "run": "11190248e484",
+        "trial_group": 4,
         "aip": {
-          "unique_id": "AIPV1EMI9026",
           "version": "7.0.0",
-          "pk": "01M7Q90YJT7G1ENP31510R38BJ",
           "name": "YOLO26n capacity test",
           "model": "YOLO26n",
           "batch_size": null
@@ -592,13 +567,10 @@
           "model": "yolo26",
           "profile": "webrtc-osd",
           "n": 1,
-          "pipeline": "cap-11190248e484-yolo26-webrtc-osd-n1-t01",
-          "started": "2026-11-19T02:48:44Z",
-          "run": "11190248e484",
+          "observation_id": 4,
+          "trial_group": 4,
           "aip": {
-            "unique_id": "AIPV1EMI9026",
             "version": "7.0.0",
-            "pk": "01M7Q90YJT7G1ENP31510R38BJ",
             "name": "YOLO26n capacity test",
             "model": "YOLO26n",
             "batch_size": null
@@ -742,9 +714,7 @@
       "probe": {
         "profile": "webrtc-osd",
         "n": 1,
-        "pipeline_pk": "01M7RVD4FQBQ21D8MKYXB2YJ03",
-        "t": "2026-11-19T02:51:02Z",
-        "paths_matched_by_pk": false,
+        "publisher_matched_to_pipeline": false,
         "mtx_paths": {},
         "harness_rc": 1,
         "attempt": 2,
@@ -759,11 +729,9 @@
         "model": "yolo26",
         "profile": "webrtc-osd",
         "camera_tag": "720p",
-        "run": "11190250e66a",
+        "trial_group": 5,
         "aip": {
-          "unique_id": "AIPV1EMI9026",
           "version": "7.0.0",
-          "pk": "01M7Q90YJT7G1ENP31510R38BJ",
           "name": "YOLO26n capacity test",
           "model": "YOLO26n",
           "batch_size": null
@@ -775,13 +743,10 @@
           "model": "yolo26",
           "profile": "webrtc-osd",
           "n": 1,
-          "pipeline": "cap-11190250e66a-yolo26-webrtc-osd-n1-t01",
-          "started": "2026-11-19T02:50:36Z",
-          "run": "11190250e66a",
+          "observation_id": 5,
+          "trial_group": 5,
           "aip": {
-            "unique_id": "AIPV1EMI9026",
             "version": "7.0.0",
-            "pk": "01M7Q90YJT7G1ENP31510R38BJ",
             "name": "YOLO26n capacity test",
             "model": "YOLO26n",
             "batch_size": null
@@ -925,9 +890,7 @@
       "probe": {
         "profile": "webrtc-osd-4M",
         "n": 1,
-        "pipeline_pk": "01M7RVFMNQ1BF3C084Y1834EA1",
-        "t": "2026-11-19T02:52:25Z",
-        "paths_matched_by_pk": false,
+        "publisher_matched_to_pipeline": false,
         "mtx_paths": {},
         "harness_rc": 1,
         "attempt": 1,
@@ -942,11 +905,9 @@
         "model": "yolo26",
         "profile": "webrtc-osd-4M",
         "camera_tag": "720p",
-        "run": "11190251e252",
+        "trial_group": 6,
         "aip": {
-          "unique_id": "AIPV1EMI9026",
           "version": "7.0.0",
-          "pk": "01M7Q90YJT7G1ENP31510R38BJ",
           "name": "YOLO26n capacity test",
           "model": "YOLO26n",
           "batch_size": null
@@ -958,13 +919,10 @@
           "model": "yolo26",
           "profile": "webrtc-osd-4M",
           "n": 1,
-          "pipeline": "cap-11190251e252-yolo26-webrtc-osd-4M-n1-t01",
-          "started": "2026-11-19T02:51:58Z",
-          "run": "11190251e252",
+          "observation_id": 6,
+          "trial_group": 6,
           "aip": {
-            "unique_id": "AIPV1EMI9026",
             "version": "7.0.0",
-            "pk": "01M7Q90YJT7G1ENP31510R38BJ",
             "name": "YOLO26n capacity test",
             "model": "YOLO26n",
             "batch_size": null
@@ -1109,9 +1067,7 @@
       "probe": {
         "profile": "webrtc-osd-4M",
         "n": 1,
-        "pipeline_pk": "01M7RVK26QR32PA4GJ6ZJ2P4ZY",
-        "t": "2026-11-19T02:54:16Z",
-        "paths_matched_by_pk": false,
+        "publisher_matched_to_pipeline": false,
         "mtx_paths": {},
         "harness_rc": 1,
         "attempt": 2,
@@ -1126,11 +1082,9 @@
         "model": "yolo26",
         "profile": "webrtc-osd-4M",
         "camera_tag": "720p",
-        "run": "11190253ed82",
+        "trial_group": 7,
         "aip": {
-          "unique_id": "AIPV1EMI9026",
           "version": "7.0.0",
-          "pk": "01M7Q90YJT7G1ENP31510R38BJ",
           "name": "YOLO26n capacity test",
           "model": "YOLO26n",
           "batch_size": null
@@ -1142,13 +1096,10 @@
           "model": "yolo26",
           "profile": "webrtc-osd-4M",
           "n": 1,
-          "pipeline": "cap-11190253ed82-yolo26-webrtc-osd-4M-n1-t01",
-          "started": "2026-11-19T02:53:50Z",
-          "run": "11190253ed82",
+          "observation_id": 7,
+          "trial_group": 7,
           "aip": {
-            "unique_id": "AIPV1EMI9026",
             "version": "7.0.0",
-            "pk": "01M7Q90YJT7G1ENP31510R38BJ",
             "name": "YOLO26n capacity test",
             "model": "YOLO26n",
             "batch_size": null
@@ -1292,9 +1243,7 @@
       "probe": {
         "profile": "webrtc-osd-640x360",
         "n": 1,
-        "pipeline_pk": "01M7RVNJDBVSA5V0YCM876PJEZ",
-        "t": "2026-11-19T02:55:41Z",
-        "paths_matched_by_pk": false,
+        "publisher_matched_to_pipeline": false,
         "mtx_paths": {},
         "harness_rc": 1,
         "attempt": 1,
@@ -1309,11 +1258,9 @@
         "model": "yolo26",
         "profile": "webrtc-osd-640x360",
         "camera_tag": "720p",
-        "run": "111902551e9b",
+        "trial_group": 8,
         "aip": {
-          "unique_id": "AIPV1EMI9026",
           "version": "7.0.0",
-          "pk": "01M7Q90YJT7G1ENP31510R38BJ",
           "name": "YOLO26n capacity test",
           "model": "YOLO26n",
           "batch_size": null
@@ -1325,13 +1272,10 @@
           "model": "yolo26",
           "profile": "webrtc-osd-640x360",
           "n": 1,
-          "pipeline": "cap-111902551e9b-yolo26-webrtc-osd-640x360-n1-t01",
-          "started": "2026-11-19T02:55:12Z",
-          "run": "111902551e9b",
+          "observation_id": 8,
+          "trial_group": 8,
           "aip": {
-            "unique_id": "AIPV1EMI9026",
             "version": "7.0.0",
-            "pk": "01M7Q90YJT7G1ENP31510R38BJ",
             "name": "YOLO26n capacity test",
             "model": "YOLO26n",
             "batch_size": null
@@ -1475,9 +1419,7 @@
       "probe": {
         "profile": "webrtc-osd-640x360",
         "n": 1,
-        "pipeline_pk": "01M7RVS1TE7KW5A9MDZPHYRB2K",
-        "t": "2026-11-19T02:57:32Z",
-        "paths_matched_by_pk": false,
+        "publisher_matched_to_pipeline": false,
         "mtx_paths": {},
         "harness_rc": 1,
         "attempt": 2,
@@ -1492,11 +1434,9 @@
         "model": "yolo26",
         "profile": "webrtc-osd-640x360",
         "camera_tag": "720p",
-        "run": "11190257f951",
+        "trial_group": 9,
         "aip": {
-          "unique_id": "AIPV1EMI9026",
           "version": "7.0.0",
-          "pk": "01M7Q90YJT7G1ENP31510R38BJ",
           "name": "YOLO26n capacity test",
           "model": "YOLO26n",
           "batch_size": null
@@ -1508,13 +1448,10 @@
           "model": "yolo26",
           "profile": "webrtc-osd-640x360",
           "n": 1,
-          "pipeline": "cap-11190257f951-yolo26-webrtc-osd-640x360-n1-t01",
-          "started": "2026-11-19T02:57:06Z",
-          "run": "11190257f951",
+          "observation_id": 9,
+          "trial_group": 9,
           "aip": {
-            "unique_id": "AIPV1EMI9026",
             "version": "7.0.0",
-            "pk": "01M7Q90YJT7G1ENP31510R38BJ",
             "name": "YOLO26n capacity test",
             "model": "YOLO26n",
             "batch_size": null
@@ -1541,9 +1478,7 @@
       "probe": {
         "profile": "webrtc-osd-1920x1080",
         "n": 1,
-        "pipeline_pk": "01M7RVTPNM49DKBS67ZTRTJ8A7",
-        "t": "2026-11-19T02:58:27Z",
-        "paths_matched_by_pk": false,
+        "publisher_matched_to_pipeline": false,
         "mtx_paths": {},
         "harness_rc": 1,
         "attempt": 1,
@@ -1558,11 +1493,9 @@
         "model": "yolo26",
         "profile": "webrtc-osd-1920x1080",
         "camera_tag": "720p",
-        "run": "11190257a560",
+        "trial_group": 10,
         "aip": {
-          "unique_id": "AIPV1EMI9026",
           "version": "7.0.0",
-          "pk": "01M7Q90YJT7G1ENP31510R38BJ",
           "name": "YOLO26n capacity test",
           "model": "YOLO26n",
           "batch_size": null
@@ -1574,13 +1507,10 @@
           "model": "yolo26",
           "profile": "webrtc-osd-1920x1080",
           "n": 1,
-          "pipeline": "cap-11190257a560-yolo26-webrtc-osd-1920x1080-n1-t01",
-          "started": "2026-11-19T02:58:00Z",
-          "run": "11190257a560",
+          "observation_id": 10,
+          "trial_group": 10,
           "aip": {
-            "unique_id": "AIPV1EMI9026",
             "version": "7.0.0",
-            "pk": "01M7Q90YJT7G1ENP31510R38BJ",
             "name": "YOLO26n capacity test",
             "model": "YOLO26n",
             "batch_size": null
@@ -1725,9 +1655,7 @@
       "probe": {
         "profile": "webrtc-osd-1920x1080",
         "n": 1,
-        "pipeline_pk": "01M7RVY47N2RG4Y8AQ42G42AYW",
-        "t": "2026-11-19T03:00:19Z",
-        "paths_matched_by_pk": false,
+        "publisher_matched_to_pipeline": false,
         "mtx_paths": {},
         "harness_rc": 1,
         "attempt": 2,
@@ -1742,11 +1670,9 @@
         "model": "yolo26",
         "profile": "webrtc-osd-1920x1080",
         "camera_tag": "720p",
-        "run": "111902598c4f",
+        "trial_group": 11,
         "aip": {
-          "unique_id": "AIPV1EMI9026",
           "version": "7.0.0",
-          "pk": "01M7Q90YJT7G1ENP31510R38BJ",
           "name": "YOLO26n capacity test",
           "model": "YOLO26n",
           "batch_size": null
@@ -1758,13 +1684,10 @@
           "model": "yolo26",
           "profile": "webrtc-osd-1920x1080",
           "n": 1,
-          "pipeline": "cap-111902598c4f-yolo26-webrtc-osd-1920x1080-n1-t01",
-          "started": "2026-11-19T02:59:53Z",
-          "run": "111902598c4f",
+          "observation_id": 11,
+          "trial_group": 11,
           "aip": {
-            "unique_id": "AIPV1EMI9026",
             "version": "7.0.0",
-            "pk": "01M7Q90YJT7G1ENP31510R38BJ",
             "name": "YOLO26n capacity test",
             "model": "YOLO26n",
             "batch_size": null
@@ -1908,11 +1831,9 @@
       "probe": {
         "profile": "webrtc-osd-1M",
         "n": 7,
-        "pipeline_pk": "01M7RW1XKJA88JH3EA3R24WGQ3",
-        "t": "2026-11-19T03:02:31Z",
-        "paths_matched_by_pk": true,
+        "publisher_matched_to_pipeline": true,
         "mtx_paths": {
-          "01M7RW1XKJA88JH3EA3R24WGQ3_2": {
+          "slot_2": {
             "ready": true,
             "tracks": [
               "H264"
@@ -1944,11 +1865,9 @@
         "model": "yolo26",
         "profile": "webrtc-osd-1M",
         "camera_tag": "720p",
-        "run": "11190301e235",
+        "trial_group": 12,
         "aip": {
-          "unique_id": "AIPV1EMI9026",
           "version": "7.0.0",
-          "pk": "01M7Q90YJT7G1ENP31510R38BJ",
           "name": "YOLO26n capacity test",
           "model": "YOLO26n",
           "batch_size": null
@@ -1960,13 +1879,10 @@
           "model": "yolo26",
           "profile": "webrtc-osd-1M",
           "n": 7,
-          "pipeline": "cap-11190301e235-yolo26-webrtc-osd-1M-n7-t01",
-          "started": "2026-11-19T03:01:57Z",
-          "run": "11190301e235",
+          "observation_id": 12,
+          "trial_group": 12,
           "aip": {
-            "unique_id": "AIPV1EMI9026",
             "version": "7.0.0",
-            "pk": "01M7Q90YJT7G1ENP31510R38BJ",
             "name": "YOLO26n capacity test",
             "model": "YOLO26n",
             "batch_size": null
@@ -3032,8 +2948,7 @@
               "t": 87.806
             }
           ],
-          "sample_start_unix": 1795057364.2017076,
-          "sample_end_unix": 1795057454.2039785,
+          "sampling_duration_seconds": 90.00227093696594,
           "containers_cpu_percent": {
             "ms3_videostreaming": 199.39,
             "mediamtx": 0.78
@@ -3086,11 +3001,9 @@
       "probe": {
         "profile": "webrtc-osd",
         "n": 2,
-        "pipeline_pk": "01M7RW6SPAV6W2TEMQKHEM07D5",
-        "t": "2026-11-19T03:05:05Z",
-        "paths_matched_by_pk": true,
+        "publisher_matched_to_pipeline": true,
         "mtx_paths": {
-          "01M7RW6SPAV6W2TEMQKHEM07D5_2": {
+          "slot_2": {
             "ready": true,
             "tracks": [
               "H264"
@@ -3122,11 +3035,9 @@
         "model": "yolo26",
         "profile": "webrtc-osd",
         "camera_tag": "720p",
-        "run": "11190304246d",
+        "trial_group": 13,
         "aip": {
-          "unique_id": "AIPV1EMI9026",
           "version": "7.0.0",
-          "pk": "01M7Q90YJT7G1ENP31510R38BJ",
           "name": "YOLO26n capacity test",
           "model": "YOLO26n",
           "batch_size": null
@@ -3138,13 +3049,10 @@
           "model": "yolo26",
           "profile": "webrtc-osd",
           "n": 2,
-          "pipeline": "cap-11190304246d-yolo26-webrtc-osd-n2-t01",
-          "started": "2026-11-19T03:04:37Z",
-          "run": "11190304246d",
+          "observation_id": 13,
+          "trial_group": 13,
           "aip": {
-            "unique_id": "AIPV1EMI9026",
             "version": "7.0.0",
-            "pk": "01M7Q90YJT7G1ENP31510R38BJ",
             "name": "YOLO26n capacity test",
             "model": "YOLO26n",
             "batch_size": null
@@ -3570,8 +3478,7 @@
               "t": 87.37
             }
           ],
-          "sample_start_unix": 1795057516.8942835,
-          "sample_end_unix": 1795057606.8969963,
+          "sampling_duration_seconds": 90.00271272659302,
           "containers_cpu_percent": {
             "ms3_videostreaming": 113.21,
             "mediamtx": 1.16
@@ -3619,11 +3526,9 @@
       "probe": {
         "profile": "webrtc-osd-4M",
         "n": 2,
-        "pipeline_pk": "01M7RWG1Y735PE1WTNDSAVY8WH",
-        "t": "2026-11-19T03:10:08Z",
-        "paths_matched_by_pk": true,
+        "publisher_matched_to_pipeline": true,
         "mtx_paths": {
-          "01M7RWG1Y735PE1WTNDSAVY8WH_2": {
+          "slot_2": {
             "ready": true,
             "tracks": [
               "H264"
@@ -3655,11 +3560,9 @@
         "model": "yolo26",
         "profile": "webrtc-osd-4M",
         "camera_tag": "720p",
-        "run": "1119030924af",
+        "trial_group": 14,
         "aip": {
-          "unique_id": "AIPV1EMI9026",
           "version": "7.0.0",
-          "pk": "01M7Q90YJT7G1ENP31510R38BJ",
           "name": "YOLO26n capacity test",
           "model": "YOLO26n",
           "batch_size": null
@@ -3671,13 +3574,10 @@
           "model": "yolo26",
           "profile": "webrtc-osd-4M",
           "n": 2,
-          "pipeline": "cap-1119030924af-yolo26-webrtc-osd-4M-n2-t01",
-          "started": "2026-11-19T03:09:40Z",
-          "run": "1119030924af",
+          "observation_id": 14,
+          "trial_group": 14,
           "aip": {
-            "unique_id": "AIPV1EMI9026",
             "version": "7.0.0",
-            "pk": "01M7Q90YJT7G1ENP31510R38BJ",
             "name": "YOLO26n capacity test",
             "model": "YOLO26n",
             "batch_size": null
@@ -4103,8 +4003,7 @@
               "t": 87.441
             }
           ],
-          "sample_start_unix": 1795057820.2256894,
-          "sample_end_unix": 1795057910.2260265,
+          "sampling_duration_seconds": 90.00033712387085,
           "containers_cpu_percent": {
             "ms3_videostreaming": 104.67,
             "mediamtx": 2.85
@@ -4152,11 +4051,9 @@
       "probe": {
         "profile": "webrtc-osd-640x360",
         "n": 2,
-        "pipeline_pk": "01M7RWMPN6TSPKEPBWS8W83QTQ",
-        "t": "2026-11-19T03:12:40Z",
-        "paths_matched_by_pk": true,
+        "publisher_matched_to_pipeline": true,
         "mtx_paths": {
-          "01M7RWMPN6TSPKEPBWS8W83QTQ_2": {
+          "slot_2": {
             "ready": true,
             "tracks": [
               "H264"
@@ -4188,11 +4085,9 @@
         "model": "yolo26",
         "profile": "webrtc-osd-640x360",
         "camera_tag": "720p",
-        "run": "11190311bbd0",
+        "trial_group": 15,
         "aip": {
-          "unique_id": "AIPV1EMI9026",
           "version": "7.0.0",
-          "pk": "01M7Q90YJT7G1ENP31510R38BJ",
           "name": "YOLO26n capacity test",
           "model": "YOLO26n",
           "batch_size": null
@@ -4204,13 +4099,10 @@
           "model": "yolo26",
           "profile": "webrtc-osd-640x360",
           "n": 2,
-          "pipeline": "cap-11190311bbd0-yolo26-webrtc-osd-640x360-n2-t01",
-          "started": "2026-11-19T03:12:12Z",
-          "run": "11190311bbd0",
+          "observation_id": 15,
+          "trial_group": 15,
           "aip": {
-            "unique_id": "AIPV1EMI9026",
             "version": "7.0.0",
-            "pk": "01M7Q90YJT7G1ENP31510R38BJ",
             "name": "YOLO26n capacity test",
             "model": "YOLO26n",
             "batch_size": null
@@ -4636,8 +4528,7 @@
               "t": 87.267
             }
           ],
-          "sample_start_unix": 1795057972.4137173,
-          "sample_end_unix": 1795058062.41653,
+          "sampling_duration_seconds": 90.00281262397766,
           "containers_cpu_percent": {
             "ms3_videostreaming": 97.17,
             "mediamtx": 2.09
@@ -4685,11 +4576,9 @@
       "probe": {
         "profile": "webrtc-osd-1920x1080",
         "n": 2,
-        "pipeline_pk": "01M7RWSB9HQ8MQFVZWCT65A30A",
-        "t": "2026-11-19T03:15:13Z",
-        "paths_matched_by_pk": true,
+        "publisher_matched_to_pipeline": true,
         "mtx_paths": {
-          "01M7RWSB9HQ8MQFVZWCT65A30A_2": {
+          "slot_2": {
             "ready": true,
             "tracks": [
               "H264"
@@ -4721,11 +4610,9 @@
         "model": "yolo26",
         "profile": "webrtc-osd-1920x1080",
         "camera_tag": "720p",
-        "run": "11190314ec78",
+        "trial_group": 16,
         "aip": {
-          "unique_id": "AIPV1EMI9026",
           "version": "7.0.0",
-          "pk": "01M7Q90YJT7G1ENP31510R38BJ",
           "name": "YOLO26n capacity test",
           "model": "YOLO26n",
           "batch_size": null
@@ -4737,13 +4624,10 @@
           "model": "yolo26",
           "profile": "webrtc-osd-1920x1080",
           "n": 2,
-          "pipeline": "cap-11190314ec78-yolo26-webrtc-osd-1920x1080-n2-t01",
-          "started": "2026-11-19T03:14:45Z",
-          "run": "11190314ec78",
+          "observation_id": 16,
+          "trial_group": 16,
           "aip": {
-            "unique_id": "AIPV1EMI9026",
             "version": "7.0.0",
-            "pk": "01M7Q90YJT7G1ENP31510R38BJ",
             "name": "YOLO26n capacity test",
             "model": "YOLO26n",
             "batch_size": null
@@ -5169,8 +5053,7 @@
               "t": 87.493
             }
           ],
-          "sample_start_unix": 1795058124.737702,
-          "sample_end_unix": 1795058214.7388825,
+          "sampling_duration_seconds": 90.00118064880371,
           "containers_cpu_percent": {
             "ms3_videostreaming": 115.23,
             "mediamtx": 1.55
@@ -5215,26 +5098,14 @@
       }
     }
   ],
-  "encoder_messages": [
-    "VENC: NvVideoEncBlockReportError: 2469: BlockSide error 0x4",
-    "2026-11-19 11:26:34.746+0900 [PID 1420908 - Dummy-2] ERROR: utils.gstreamer - 01M7RT0WH61Y9CWQZB1BN36XJS:<mtx_hardware_encoder_2:pool:sink:allocator> failed queueing buffer 3: Invalid argument",
-    "VENC: NvVideoEncBlockReportError: 2469: BlockSide error 0x4",
-    "2026-11-19 11:41:23.100+0900 [PID 1427760 - Dummy-2] ERROR: utils.gstreamer - 01M7RTVZRTCPEYCC74PVX05FSK:<mtx_hardware_encoder_2:pool:sink:allocator> failed queueing buffer 3: Invalid argument",
-    "VENC: NvVideoEncBlockReportError: 2469: BlockSide error 0x4",
-    "2026-11-19 11:43:15.179+0900 [PID 1428787 - Dummy-2] ERROR: utils.gstreamer - 01M7RTZDBCN2WJ8E7XX36GAJJG:<mtx_hardware_encoder_2:pool:sink:allocator> failed queueing buffer 3: Invalid argument",
-    "VENC: NvVideoEncBlockReportError: 2469: BlockSide error 0x4",
-    "VENC: NvVideoEncBlockReportError: 2469: BlockSide error 0x4",
-    "2026-11-19 11:52:06.970+0900 [PID 1433393 - Dummy-2] ERROR: utils.gstreamer - 01M7RVFMNQ1BF3C084Y1834EA1:<mtx_hardware_encoder_2:pool:sink:allocator> failed queueing buffer 3: Invalid argument",
-    "VENC: NvVideoEncBlockReportError: 2469: BlockSide error 0x4",
-    "2026-11-19 11:53:59.138+0900 [PID 1434393 - Dummy-2] ERROR: utils.gstreamer - 01M7RVK26QR32PA4GJ6ZJ2P4ZY:<mtx_hardware_encoder_2:pool:sink:allocator> failed queueing buffer 3: Invalid argument",
-    "VENC: NvVideoEncBlockReportError: 2469: BlockSide error 0x4",
-    "VENC: NvVideoEncBlockReportError: 2469: BlockSide error 0x4",
-    "2026-11-19 11:57:15.335+0900 [PID 1435960 - Dummy-2] ERROR: utils.gstreamer - 01M7RVS1TE7KW5A9MDZPHYRB2K:<mtx_hardware_encoder_2:pool:sink:allocator> failed queueing buffer 3: Invalid argument",
-    "VENC: NvVideoEncBlockReportError: 2469: BlockSide error 0x4",
-    "2026-11-19 11:58:09.508+0900 [PID 1436678 - Dummy-2] ERROR: utils.gstreamer - 01M7RVTPNM49DKBS67ZTRTJ8A7:<mtx_hardware_encoder_2:pool:sink:allocator> failed queueing buffer 3: Invalid argument",
-    "VENC: NvVideoEncBlockReportError: 2469: BlockSide error 0x4",
-    "2026-11-19 12:00:01.675+0900 [PID 1437507 - Dummy-2] ERROR: utils.gstreamer - 01M7RVY47N2RG4Y8AQ42G42AYW:<mtx_hardware_encoder_2:pool:sink:allocator> failed queueing buffer 3: Invalid argument",
-    "VENC: NvVideoEncBlockReportError: 2469: BlockSide error 0x4",
-    "VENC: NvVideoEncBlockReportError: 2469: BlockSide error 0x4"
+  "encoder_errors": [
+    {
+      "message": "VENC BlockSide error 0x4",
+      "count": 12
+    },
+    {
+      "message": "Encoder buffer queueing failed: Invalid argument",
+      "count": 8
+    }
   ]
 }
