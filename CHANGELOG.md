@@ -5,6 +5,7 @@
 ## v7.1.1 - 2026-12-07
 
 - fix: Make the build notebooks request the isolated AIP tutorial kernel by default, and clarify how to switch an already open notebook out of the incompatible system Python runtime
+- docs: Clarify camera input, detector input and WebRTC output resolutions in the comparison notebook, README and user manual; the measured results are unchanged
 
 ## v7.1.0 - 2026-12-07
 
