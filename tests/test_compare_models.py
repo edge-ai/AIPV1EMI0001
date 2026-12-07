@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 import re
@@ -158,6 +159,7 @@ class CompareModelsTests(unittest.TestCase):
         self.assertIn("subset", text.lower())
         self.assertIn("not directly comparable", text)
 
+    @unittest.skipUnless(importlib.util.find_spec("matplotlib"), "matplotlib not installed")
     def test_subset_chart_does_not_compare_against_full_dataset_reference_bars(self):
         import matplotlib.pyplot as plt
 

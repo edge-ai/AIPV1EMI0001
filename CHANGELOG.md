@@ -16,6 +16,12 @@
 - fix: Reject missing or inconsistent accuracy dataset identities before publishing comparison reports or charts; label matching subsets and provide a results-directory-aware regeneration command
 - test: Cover mixed dataset counts, image IDs and fingerprints, invalid identities, matching subsets and preservation of existing output files on validation failure
 - test: Recompute every published camera count and one-camera output row from the evidence files using the shared rule, and check that each document quotes the same rule, output checks and † notes
+- fix: Build the custom parser without linking `libnvinfer` or `libnvparsers`. The parser calls no TensorRT function, and TensorRT 10 (JetPack 6.1 and later) removed `libnvparsers`; a test now builds it with the Makefile and checks that no TensorRT library is linked
+- ci: Remove the release trigger's `paths-ignore`, which GitHub does not apply to tag pushes
+- test: Skip the comparison-chart test when matplotlib is not installed, like the other dependency-gated tests
+- docs: Retitle the introductory notebook "Getting Started with Edge AI Processor Development" and add its audience, learning objectives and prerequisites; credit Antoine SAUVAGE in every notebook byline and in the notebook metadata
+- docs: State that the comparison notebook's reference tables and chart are published content readable without running code, separate from the optional remeasurement section
+- docs: Fix the engine table in the user manual, which GitHub did not render
 
 ## v7.0.0 - 2026-11-17
 

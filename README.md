@@ -34,7 +34,7 @@ The supported build recipes are [YOLOv7-tiny](notebooks/01-build-yolov7.ipynb), 
 
 ## Get started
 
-**New to the station?** [Follow one frame from camera to count](notebooks/00-presentation.ipynb). This introduction needs no hardware.
+**New to AI Processor development?** Start with [Getting Started with Edge AI Processor Development](notebooks/00-presentation.ipynb), a computer-vision guide by [Antoine SAUVAGE](https://github.com/antowan). No hardware is needed to read the introduction.
 
 **To build**, open an App-Builder (Jupyter) terminal on a development station. The reference stack is JetPack 6.0, TensorRT 8.6 and DeepStream 7.0. If the project isn't already installed:
 

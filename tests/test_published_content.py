@@ -563,20 +563,23 @@ class ComparisonNotebookTests(unittest.TestCase):
             os.chdir(previous_directory)
         return shown, printed.getvalue(), environment, working_directory
 
-    def test_every_recorded_table_is_quoted(self):
+    def test_recorded_tables_and_chart_are_visible_before_optional_execution(self):
+        cells = notebook("04-compare-models.ipynb")["cells"]
+        optional = next(index for index, cell in enumerate(cells) if cell["id"] == "remeasure-intro")
+        reference_text = "\n".join(source(cell) for cell in cells[:optional] if cell["cell_type"] == "markdown")
         expected = {"accuracy": compare_models.accuracy_table(self.entries),
                     "latency": compare_models.latency_table(self.entries),
                     "precision": compare_models.precision_table(self.entries),
                     "parity": compare_models.parity_table(self.entries)}
         for name, table in expected.items():
             with self.subTest(table=name):
-                self.assertIn(table, self.text)
+                self.assertIn(table, reference_text)
         ex3 = table_rows(capacity.camera_table(station_records("EX3", V2_EX3_FILES), self.models,
                                                [("720p", "base")]))
         ex5 = table_rows(capacity.camera_table(self.records, self.models, BASELINE_COLUMNS))
-        table = self.text.split("| Model | EX3 720p | EX5 720p | EX5 1080p |", 1)[1].split("\n\n", 1)[0]
+        table = reference_text.split("| Model | EX3 720p | EX5 720p | EX5 1080p |", 1)[1].split("\n\n", 1)[0]
         self.assertEqual(table_rows("header" + table), [a + b[1:] for a, b in zip(ex3, ex5)])
-        self.assertIn(f"]({os.path.relpath(RESULTS / 'comparison.png', NOTEBOOKS)})", self.text)
+        self.assertIn(f"]({os.path.relpath(RESULTS / 'comparison.png', NOTEBOOKS)})", reference_text)
 
     def test_the_comparison_lesson_links_detailed_measurement_evidence(self):
         for expected in ("## 4. Where do these results come from?",

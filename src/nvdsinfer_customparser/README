@@ -30,7 +30,8 @@ the library into `models/AIPV1EMI0001_Yolo_Detector/`:
     bin/build.sh <flavor>
 
 It needs the DeepStream headers and the CUDA toolkit present in the station's `ms8_jupyter`
-container (`CUDA_VER` is passed by `bin/build.sh`).
+container (`CUDA_VER` is passed by `bin/build.sh`). No TensorRT library is linked: the parsers
+call no TensorRT function.
 
 Usage
 -----
