@@ -28,8 +28,8 @@ CFLAGS+= -shared -fPIC
 
 CFLAGS+= -I/opt/nvidia/deepstream/deepstream/sources/includes -I/usr/local/cuda-$(CUDA_VER)/include
 
-LIBS:= -lnvinfer -lnvparsers
-LFLAGS:= -Wl,--start-group $(LIBS) -Wl,--end-group
+# No TensorRT libraries are linked: the parsers call no TensorRT function, and linking
+# libnvparsers (removed in TensorRT 10) or libnvinfer would tie the library to one release.
 
 SRCFILES:= nvdsinfer_custombboxparser.cpp
 TARGET_LIB:= libnvds_infercustomparser.so
@@ -37,7 +37,7 @@ TARGET_LIB:= libnvds_infercustomparser.so
 all: $(TARGET_LIB); cp $(TARGET_LIB) ../../models/AIPV1EMI0001_Yolo_Detector/
 
 $(TARGET_LIB) : $(SRCFILES)
-	$(CC) -o $@ $^ $(CFLAGS) $(LFLAGS)
+	$(CC) -o $@ $^ $(CFLAGS)
 
 install: $(TARGET_LIB)
 

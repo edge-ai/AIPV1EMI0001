@@ -24,7 +24,7 @@ PRESENTATION = "00-presentation.ipynb"
 COMPARISON = "04-compare-models.ipynb"
 BUILD = {"yolov7": "01-build-yolov7.ipynb", "yolov10": "02-build-yolov10.ipynb", "yolo26": "03-build-yolo26.ipynb"}
 ALL = [PRESENTATION, *BUILD.values(), COMPARISON]
-AUTHOR = "**Author:** Antoine ([@antowan](https://github.com/antowan))"
+AUTHOR = "**Author:** Antoine SAUVAGE ([@antowan](https://github.com/antowan))"
 MODEL_DIR = "models/AIPV1EMI0001_Yolo_Detector"
 DOCUMENTS = ("README.md", "CHANGELOG.md", "PRODUCT.md", "doc/README.md", "doc/USER_MANUAL.md", "logic/README.md")
 

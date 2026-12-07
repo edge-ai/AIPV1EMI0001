@@ -249,6 +249,21 @@ class ParserHarnessTests(unittest.TestCase):
         self.assertEqual([line.split()[1] for line in lines if line.startswith("nms ") and "ok=" not in line],
                          ["0", "1", "2"])
 
+    @unittest.skipUnless(shutil.which("make") and shutil.which("g++"), "make and g++ are required")
+    def test_makefile_builds_the_parser_without_tensorrt_libraries(self):
+        # The parser calls no TensorRT function. Linking libnvparsers, which TensorRT 10 removed,
+        # or libnvinfer would tie the library to one TensorRT release.
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "src/nvdsinfer_customparser"
+            shutil.copytree(ROOT / "src/nvdsinfer_customparser", source, ignore=shutil.ignore_patterns("*.so"))
+            # The quoted include resolves next to the source first, ahead of installed DeepStream headers.
+            shutil.copy2(ROOT / "tests/parser_stub/nvdsinfer_custom_impl.h", source)
+            (Path(directory) / MODEL_DIR).mkdir(parents=True)
+            result = subprocess.run(["make", "-C", str(source), "CUDA_VER=0"], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn("-lnv", result.stdout)
+            self.assertTrue((Path(directory) / MODEL_DIR / "libnvds_infercustomparser.so").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()

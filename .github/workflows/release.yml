@@ -10,9 +10,6 @@ on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+*'
-    paths-ignore:
-      - '**.md'
-      - .github/workflows/release.yml
   workflow_dispatch:
 
 # Cancel a superseded run when the same tag is re-pushed.
