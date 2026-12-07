@@ -24,8 +24,9 @@ from station import Station  # noqa: E402
 NOTEBOOKS = ROOT / "notebooks"
 PRESENTATION = "00-presentation.ipynb"
 COMPARISON = "04-compare-models.ipynb"
+TRACKING = "05-tracking.ipynb"
 BUILD = {"yolov7": "01-build-yolov7.ipynb", "yolov10": "02-build-yolov10.ipynb", "yolo26": "03-build-yolo26.ipynb"}
-ALL = [PRESENTATION, *BUILD.values(), COMPARISON]
+ALL = [PRESENTATION, *BUILD.values(), COMPARISON, TRACKING]
 AUTHOR = "**Author:** Antoine SAUVAGE ([@antowan](https://github.com/antowan))"
 MODEL_DIR = "models/AIPV1EMI0001_Yolo_Detector"
 DOCUMENTS = ("README.md", "CHANGELOG.md", "PRODUCT.md", "doc/README.md", "doc/USER_MANUAL.md", "logic/README.md")
@@ -140,6 +141,12 @@ class NotebookStructureTests(unittest.TestCase):
         presentation = NB[PRESENTATION].markdown
         for topic in ("nvinferserver", "nvtracker", "callback.py", "manifest.json"):
             self.assertIn(topic, presentation)
+        tracking = NB[TRACKING].markdown
+        self.assertIn("](../doc/assets/tracking-ids.svg)", tracking)
+        self.assertIn("](../doc/assets/tracker-backends.svg)", tracking)
+        for topic in ("nvtracker", "IOU", "NvSORT", "NvDeepSORT", "NvDCF", "PVA", "VPI", "tracker_backend",
+                      "PVA_TRACKER_QUALIFIED", "EX3", "EX5", "512", "33 cameras"):
+            self.assertIn(topic, tracking)
 
     def test_documented_node_red_version_matches_project(self):
         package = json.loads((ROOT / "logic/package.json").read_text())

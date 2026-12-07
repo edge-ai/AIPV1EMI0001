@@ -22,7 +22,7 @@ The station provides the video-pipeline runtime. An AIP supplies the models, con
 
 The example detects and tracks **cars, people and trucks** in camera feeds or video files using **one primary YOLO detector**. NVIDIA DeepStream decodes the video, runs the selected TensorRT engine through Triton, and tracks detections. The shared [callback](callback.py) reports object counts and configured region-of-interest and line-crossing analytics.
 
-The build notebooks focus on exporting official pretrained weights to ONNX, building a TensorRT engine, configuring inference and its parser, then packaging and testing the AIP. The comparison notebook shows how to assess accuracy, inference time and camera capacity. No model training is required.
+The build notebooks focus on exporting official pretrained weights to ONNX, building a TensorRT engine, configuring inference and its parser, then packaging and testing the AIP. The comparison notebook shows how to assess accuracy, inference time and camera capacity. The [tracking lesson](notebooks/05-tracking.ipynb) explains DeepStream's trackers, this AIP's NvDCF settings and when the EX5's Programmable Vision Accelerator (PVA) helps. No model training is required.
 
 The included [Node-RED business logic](logic/) normalizes callback data for the [UIBuilder dashboard](dashboard/), which displays video and counts by camera. These provide a working integration; [dashboard setup](doc/USER_MANUAL.md#node-red-dashboard) is separate from the model build lessons. Secondary-inference chains, custom model training, and comprehensive business-logic or dashboard authoring are not covered by these notebooks.
 
@@ -79,6 +79,8 @@ These are measured publisher rates over 20 seconds, not browser playback or guar
 The [matched report](doc/benchmarks/capacity/matched.md) is the reference for output results; multi-camera output limits have not been established. It keeps the original qualification checks (29+ FPS plus continuity), with 27 of 30 output cases meeting every check on EX5 and 1 of 30 on EX3. EX5's three misses concerned recordings, not WebRTC throughput. The [test setup](doc/benchmarks/capacity/README.md#matched-one-camera-test) gives each profile's conditions.
 
 The [comparison notebook](notebooks/04-compare-models.ipynb) explains these results. Device reports give the details for the [EX5](doc/benchmarks/orin-nx-16gb-jp6.0/capacity.md) and the [EX3](doc/benchmarks/orin-nano-8gb-jp6.0/capacity.md); the [EX3/EX5 matrix](doc/benchmarks/capacity/README.md) lists both with the shared rules and each station's conditions.
+
+**Trackers.** The [tracking lesson](notebooks/05-tracking.ipynb) compares NvDCF with its visual tracking on the GPU and on the EX5's PVA, plus NvSORT and IOU, on one YOLO26n pipeline. The [EX5 tracker report](doc/benchmarks/tracking/README.md) lists every arm and camera count.
 
 ## Prebuilt TensorRT engines
 

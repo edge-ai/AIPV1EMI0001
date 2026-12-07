@@ -3,9 +3,10 @@
 | Document | Purpose |
 |---|---|
 | [`USER_MANUAL.md`](USER_MANUAL.md) | Install the package, deploy the Node-RED dashboard, and the callback metadata contract |
-| [`../notebooks/`](../notebooks/) | The tutorial: an introductory guide, one build notebook per YOLO flavor, and the model comparison |
+| [`../notebooks/`](../notebooks/) | The tutorial: an introductory guide, one build notebook per YOLO flavor, the model comparison and the tracking lesson |
 | [Model measurements](benchmarks/orin-nx-16gb-jp6.0/comparison.md) | COCO detection accuracy and raw-model latency on the Orin NX 16 GB |
 | [EX3/EX5 camera capacity](benchmarks/capacity/README.md) | No-output camera limits and matched one-camera WebRTC / Smart Video measurements for all three YOLO flavors |
+| [EX5 tracker comparison](benchmarks/tracking/README.md) | NvDCF on the GPU and on the PVA, NvSORT and IOU: GPU load, power, PVA limit and line-crossing counts |
 | [`../src/nvdsinfer_customparser/README`](../src/nvdsinfer_customparser/README) | The DeepStream parser shared by the flavors |
 | [`../logic/README.md`](../logic/README.md) | The Node-RED project |
 | [`../dashboard/README.md`](../dashboard/README.md) | The dashboard application |

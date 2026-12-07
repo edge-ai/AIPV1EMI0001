@@ -3,6 +3,8 @@
 ## Unreleased
 
 - feat: Add a pipeline-local NvDCF backend selector and packaged PVA candidate config; keep CUDA as the default and fail closed to the CUDA baseline until runtime capability and hardware qualification are established. The selection and native PVA probe live in the reusable standard-library module `aip_utils/tracker_backend.py`, which `callback.py` imports
+- docs: Add the tracking lesson (`notebooks/05-tracking.ipynb`): DeepStream's IOU, NvSORT, NvDeepSORT and NvDCF trackers, this AIP's NvDCF settings against NVIDIA's presets, the GPU and PVA backends, and the EX3/EX5 differences
+- benchmark: Compare NvDCF on the GPU and on the PVA, NvSORT and IOU on one EX5 YOLO26n pipeline, with `tools/tracking.py` to repeat the measurements; publish the evidence and report under `doc/benchmarks/tracking/`
 
 ## v7.1.1 - 2026-12-07
 

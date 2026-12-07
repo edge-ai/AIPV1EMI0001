@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1104 360" width="1104" height="360" role="img" aria-labelledby="title desc">
+  <title id="title">What the tracker adds to the detector</title>
+  <desc id="desc">Three consecutive frames, shown twice. Top row, detector only: each frame has a fresh list of unlabelled person boxes, and in the middle frame the right-hand person is missed. Bottom row, detector and tracker: the left person keeps ID 7 in every frame, the right person keeps ID 8 and is predicted through the missed frame, and ID 7 crossing the counting line in the last frame adds one to the count, once.</desc>
+  <rect width="1104" height="360" rx="12" fill="#ffffff"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <g font-size="16" font-weight="600" fill="#0f172a" text-anchor="middle">
+      <text x="340" y="30">Frame t</text>
+      <text x="646" y="30">Frame t+1</text>
+      <text x="952" y="30">Frame t+2</text>
+    </g>
+    <g font-size="16" font-weight="600" fill="#0f172a">
+      <text x="24" y="92">Detector only</text>
+      <text x="24" y="232">Detector + tracker</text>
+    </g>
+    <g font-size="14" fill="#475569">
+      <text x="24" y="114">boxes, no identity</text>
+      <text x="24" y="254">same object, same ID</text>
+    </g>
+    <g fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5">
+      <rect x="200" y="44" width="280" height="110" rx="8"/>
+      <rect x="506" y="44" width="280" height="110" rx="8"/>
+      <rect x="812" y="44" width="280" height="110" rx="8"/>
+      <rect x="200" y="184" width="280" height="110" rx="8"/>
+      <rect x="506" y="184" width="280" height="110" rx="8"/>
+      <rect x="812" y="184" width="280" height="110" rx="8"/>
+    </g>
+    <g stroke="#d97706" stroke-width="2.5" stroke-dasharray="6 5">
+      <line x1="370" y1="52" x2="370" y2="146"/>
+      <line x1="676" y1="52" x2="676" y2="146"/>
+      <line x1="982" y1="52" x2="982" y2="146"/>
+      <line x1="370" y1="192" x2="370" y2="286"/>
+      <line x1="676" y1="192" x2="676" y2="286"/>
+      <line x1="982" y1="192" x2="982" y2="286"/>
+    </g>
+    <g fill="none" stroke="#64748b" stroke-width="2">
+      <rect x="260" y="74" width="36" height="66" rx="3"/>
+      <rect x="436" y="74" width="36" height="66" rx="3"/>
+      <rect x="626" y="74" width="36" height="66" rx="3"/>
+      <rect x="998" y="74" width="36" height="66" rx="3"/>
+      <rect x="1048" y="74" width="36" height="66" rx="3"/>
+    </g>
+    <g font-size="12" fill="#475569" text-anchor="middle">
+      <text x="278" y="68">person</text>
+      <text x="454" y="68">person</text>
+      <text x="644" y="68">person</text>
+      <text x="760" y="112">missed</text>
+      <text x="1016" y="68">person</text>
+      <text x="1066" y="68">person</text>
+    </g>
+    <g fill="none" stroke-width="2.5">
+      <rect x="260" y="214" width="36" height="66" rx="3" stroke="#2563eb"/>
+      <rect x="626" y="214" width="36" height="66" rx="3" stroke="#2563eb"/>
+      <rect x="998" y="214" width="36" height="66" rx="3" stroke="#2563eb"/>
+      <rect x="436" y="214" width="36" height="66" rx="3" stroke="#16a34a"/>
+      <rect x="742" y="214" width="36" height="66" rx="3" stroke="#16a34a" stroke-dasharray="5 4"/>
+      <rect x="1048" y="214" width="36" height="66" rx="3" stroke="#16a34a"/>
+    </g>
+    <g font-size="12" font-weight="600" text-anchor="middle">
+      <text x="278" y="208" fill="#2563eb">ID 7</text>
+      <text x="644" y="208" fill="#2563eb">ID 7</text>
+      <text x="1016" y="208" fill="#2563eb">ID 7</text>
+      <text x="454" y="208" fill="#16a34a">ID 8</text>
+      <text x="760" y="208" fill="#16a34a">ID 8</text>
+      <text x="1066" y="208" fill="#16a34a">ID 8</text>
+    </g>
+    <g font-size="13" fill="#475569" text-anchor="middle">
+      <text x="760" y="316">ID 8 predicted while missed</text>
+      <text x="340" y="316">counting line (dashed)</text>
+    </g>
+    <text x="982" y="316" font-size="14" font-weight="600" fill="#d97706" text-anchor="middle">ID 7 crossed: count +1, once</text>
+    <text x="24" y="346" font-size="13" fill="#475569">Without IDs, the pipeline cannot tell that the box past the line in frame t+2 is the person who stood before it in frame t+1.</text>
+  </g>
+</svg>

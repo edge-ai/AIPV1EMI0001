@@ -199,11 +199,12 @@ class CapacityEvaluationTests(unittest.TestCase):
 
     def test_tegrastats_parser_and_summary_capture_gpu_and_encoder(self):
         line = ("RAM 6144/15600MB CPU [10%@102MHz,20%@102MHz] GR3D_FREQ 55% "
-                "NVENC_FREQ 600 VIC_FREQ 300 tj@45.5C VDD_IN 12000mW")
+                "NVENC_FREQ 600 VIC_FREQ 300 tj@45.5C VDD_IN 12000mW/11800mW VDD_CPU_GPU_CV 4200mW/4100mW")
         reading = capacity.parse_tegrastats(line)
         self.assertEqual(reading["gpu_percent"], 55)
         self.assertEqual(reading["nvenc_mhz"], 600)
         self.assertEqual(reading["ram_used_mb"], 6144)
+        self.assertEqual(reading["cpu_gpu_cv_mw"], 4200)
         summary = capacity.summarize_readings([reading, {**reading, "gpu_percent": 65}])
         self.assertEqual(summary["gpu_percent"], {"mean": 60, "max": 65})
 
