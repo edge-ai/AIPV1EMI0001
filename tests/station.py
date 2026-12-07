@@ -99,7 +99,8 @@ class Station:
             "FIXTURES": str(self.fixtures), "STUB_DIR": str(self.bin), "AIP_ID": "AIPV1EMI0001",
             "MODEL_DIR": "models/AIPV1EMI0001_Yolo_Detector", "TRTEXEC": "trtexec", "TRTEXEC_BIN": "trtexec",
             "CLEANUP_EAIS_RESOURCES": "0", "MS3": "http://ms3", "WORKSPACE_MIB": "1024",
-            "TRT_VERSION": "8602", "PIPELINE_ID": "owned-pipeline", "COPYFILE_DISABLE": "1", **env,
+            "TRT_VERSION": "8602", "PIPELINE_ID": "owned-pipeline", "COPYFILE_DISABLE": "1",
+            "PYTHON": sys.executable, **env,
         }
 
     def run(self, source, **env):

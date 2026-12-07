@@ -1,0 +1,10 @@
+# Overlay for the JetPack 6.0 station's NumPy-1.x NVIDIA ONNX Runtime build.
+# Install only in the isolated notebook environment, never with --user or globally.
+numpy==1.26.4
+opencv-python-headless==4.10.0.84
+# Newer ONNX uses ml-dtypes; 0.6 requires NumPy 2.
+ml-dtypes==0.5.4
+scipy==1.15.3
+seaborn==0.13.2
+tqdm==4.70.1
+-r requirements-accuracy.txt

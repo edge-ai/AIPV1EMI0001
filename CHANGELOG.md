@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v7.1.0 - 2026-12-07
+
+- fix: Use an isolated notebook kernel with compatible NumPy/OpenCV versions for the JetPack 6.0 NVIDIA ONNX Runtime build; keep Python and Bash cells on the same interpreter and check optional measurement dependencies before downloading data
+- docs: Move repeated notebook setup, validation, callback parsing and station guards into shared helpers while keeping model export, inspection, compilation and packaging visible
 - benchmark: Compare all three models on EX3 and EX5 using one shared 720p30 feed. Publish 33 paired results with matching OSD, WebRTC and Smart Video settings, including bitrate and output-size changes. Report processing, publisher delivery and saved-clip quality separately.
 - benchmark: Publish no-output camera counts and one-camera output checks for all three YOLO flavors on EX3 and EX5. Report processed FPS separately from WebRTC delivery and Smart Video clip quality.
 - chore: Stop tracking the selected flavor's inference config and `config.pbtxt` copies; `tools/flavors.py use` and `bin/build.sh` generate them from `flavors/<id>/`, and the release workflow regenerates them and checks that the committed manifest, store metadata and weights license match

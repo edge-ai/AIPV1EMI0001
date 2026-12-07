@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,6 +17,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import check_package  # noqa: E402
 import flavors  # noqa: E402
+import notebook_helpers  # noqa: E402
 from public_reference import assert_no_private_references  # noqa: E402
 from station import Station  # noqa: E402
 
@@ -167,7 +169,7 @@ class BuildNotebookStructureTests(unittest.TestCase):
                 self.assertEqual(installs, flavor["exporter"]["kind"] == "ultralytics")
                 if installs:
                     self.assertTrue(NB[name].bash["install-exporter"].splitlines()[1].startswith(
-                        "python3 -m pip install --user --no-deps -r tools/requirements-export.txt"))
+                        '"$PYTHON" -m pip install --no-deps -r tools/requirements-export.txt'))
                     self.assertIn(flavor["exporter"]["package"],
                                   (ROOT / "tools/requirements-export.txt").read_text())
 
@@ -187,10 +189,8 @@ class BuildNotebookStructureTests(unittest.TestCase):
                 for command in ('eais-tools aip check --uuid "$AIP_ID"',
                                 'eais-tools aip build --uuid "$AIP_ID" --include-file .include',
                                 'eais-tools aip export --uuid "$AIP_ID"',
-                                'curl -fsS -X POST "$MS3/aiprocessor/scan/$AIP_ID?force=false"',
-                                "eais-tools pipeline test", "eais-tools pipeline clean",
-                                'python3 tools/flavors.py use "$FLAVOR"', 'python3 tools/export_model.py "$FLAVOR"',
-                                'bin/build.sh "$FLAVOR"', "validate_specified_triton_config", "validate_ds_config"):
+                                '"$PYTHON" tools/flavors.py use "$FLAVOR"', '"$PYTHON" tools/export_model.py "$FLAVOR"',
+                                'bin/build.sh "$FLAVOR"', "tutorial.validate_configs(flavor)"):
                     self.assertIn(command, code)
                 self.assertNotIn("eais-tools aip scan", code)
                 for removed in ("config_diagnostic", "gst-launch", "tritonserver", "launch_triton_server",
@@ -198,10 +198,23 @@ class BuildNotebookStructureTests(unittest.TestCase):
                                 "npm", "/data/projects", "hf.co", "huggingface"):
                     self.assertNotIn(removed, code)
                 self.assertEqual(code.count("pip install"), 1 if "install-exporter" in NB[name].ids else 0)
+                for name in ("preflight", "scan", "pipeline-test", "cleanup"):
+                    self.assertIn(f"bash bin/notebook-checks.sh {name}", code)
 
     def test_node_red_deployment_is_outside_the_build_tutorial(self):
         for name in BUILD.values():
             self.assertIn("(../logic/README.md)", NB[name].markdown)
+
+    def test_shared_helpers_keep_the_build_lessons_short_and_executable(self):
+        for name in BUILD.values():
+            code = NB[name].code
+            self.assertLessEqual(sum(len(text.splitlines()) for text in code.values()), 100, name)
+            self.assertIn("tutorial.check_callback(manifest)", code["callback-check"])
+            self.assertIn("AIP tutorial", NB[name].markdown)
+        guards = (ROOT / "bin/notebook-checks.sh").read_text()
+        self.assertIn("force=false", guards)
+        self.assertIn("eais-tools pipeline clean", guards)
+        self.assertNotIn("rm -rf", guards)
 
 
 def build_tree(directory):
@@ -211,6 +224,7 @@ def build_tree(directory):
     (root / "notebooks").mkdir(parents=True)
     shutil.copytree(ROOT / "tools", root / "tools", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(ROOT / "flavors", root / "flavors")
+    shutil.copy2(ROOT / "manifest.json", root / "manifest.json")
     return root
 
 
@@ -223,6 +237,38 @@ def run_cells(notebook, cell_ids, root, cwd=None, **env):
 
 
 class SetupCellTests(unittest.TestCase):
+    def test_numpy_two_is_rejected_before_native_modules_are_imported(self):
+        with patch.dict(sys.modules, {"numpy": SimpleNamespace(__version__="2.2.6")}), \
+                patch.object(notebook_helpers.subprocess, "run") as run:
+            with self.assertRaisesRegex(RuntimeError, "NumPy 2.2.6.*incompatible"):
+                notebook_helpers.check_runtime()
+            run.assert_not_called()
+
+    def test_measurement_preflight_uses_verified_sdk_bindings_and_propagates_failure(self):
+        import benchmark
+
+        modules = {"numpy": SimpleNamespace(__version__="1.26.4"),
+                   "onnxruntime": SimpleNamespace(get_available_providers=lambda: ["CUDAExecutionProvider"])}
+        with patch.dict(sys.modules, modules), patch.object(sys, "prefix", "/isolated-notebook-env"), \
+                patch.object(notebook_helpers.subprocess, "run",
+                             return_value=subprocess.CompletedProcess([], 0, "", "")), \
+                patch.object(benchmark, "load_tensorrt", side_effect=RuntimeError("SDK mismatch")) as load:
+            with self.assertRaisesRegex(RuntimeError, "SDK mismatch"):
+                notebook_helpers.check_runtime(measurements=True)
+            load.assert_called_once()
+            load.reset_mock(side_effect=True)
+            notebook_helpers.check_runtime(measurements=True)
+            load.assert_called_once()
+
+    def test_runtime_refuses_a_cpu_only_onnxruntime_replacement(self):
+        modules = {"numpy": SimpleNamespace(__version__="1.26.4"),
+                   "onnxruntime": SimpleNamespace(get_available_providers=lambda: ["CPUExecutionProvider"])}
+        with patch.dict(sys.modules, modules), patch.object(sys, "prefix", "/isolated-notebook-env"), \
+                patch.object(notebook_helpers.subprocess, "run",
+                             return_value=subprocess.CompletedProcess([], 0, "", "")):
+            with self.assertRaisesRegex(RuntimeError, "no CUDA provider"):
+                notebook_helpers.check_runtime()
+
     def test_setup_exposes_the_selected_flavor_to_the_bash_cells(self):
         for flavor_id, name in BUILD.items():
             with self.subTest(flavor=flavor_id), tempfile.TemporaryDirectory() as directory:
@@ -273,6 +319,8 @@ class BuildNotebookBehaviourTests(unittest.TestCase):
     """The %%bash cells of all three notebooks, run against stub station commands."""
 
     def run_cell(self, station, flavor_id, cell, **env):
+        (station.root / "bin").mkdir(exist_ok=True)
+        shutil.copy2(ROOT / "bin/notebook-checks.sh", station.root / "bin/notebook-checks.sh")
         flavor = flavors.load(ROOT, flavor_id)
         trtexec = str(station.bin / "trtexec")
         return station.run(NB[BUILD[flavor_id]].bash[cell], FLAVOR=flavor_id,
@@ -385,7 +433,7 @@ class BuildNotebookBehaviourTests(unittest.TestCase):
             for flavor_id, station in self.each_flavor({"pipelines": [], "medias": [], endpoint: other}):
                 result = self.run_cell(station, flavor_id, "pipeline-test")
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn("another test owns them", result.stdout)
+                self.assertIn("another test owns them", result.stdout + result.stderr)
                 self.assertFalse([call for call in station.log() if call.startswith("eais-tools")])
 
     def test_pipeline_test_accepts_only_success_or_timeout(self):
@@ -439,7 +487,7 @@ class BuildNotebookBehaviourTests(unittest.TestCase):
                     requests = Mock()
                     requests.get.return_value.json.return_value = [{"pk": "P1", "name": "eais_pipeline"},
                                                                    {"pk": "P0", "name": "demo"}]
-                    namespace = {"Path": Path, "os": os, "manifest": manifest}
+                    namespace = {"tutorial": notebook_helpers, "manifest": manifest}
                     cwd = os.getcwd()
                     os.chdir(directory)
                     try:
