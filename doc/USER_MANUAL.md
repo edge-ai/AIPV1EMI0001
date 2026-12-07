@@ -25,14 +25,15 @@ measurements do not qualify the same engine or performance on EX3.
 3. Create a pipeline that uses the AIP. No Triton registration is needed: inference
    runs inside the DeepStream pipeline (`nvinferserver`).
 
-To build from source instead, [choose a model](../README.md#choose-a-model)
-that fits your application and license requirements, then follow its build notebook.
+The archive is for running the AIP; it does not include the tutorial notebooks.
+To build from source, [choose a model](../README.md#choose-a-model) and follow its
+build notebook in the repository checkout.
 
 ## Configuration
 
 ### Where model settings live
 
-The GitHub v7.1.0 archive contains **one AIP with YOLO26n**. To use another
+The [v7.1.1 manifest](../manifest.json) selects **one AIP with YOLO26n**. To use another
 detector, follow its build notebook instead. All three builds use the same AIP
 ID: installing another flavor is a replacement, not a side-by-side
 installation. `options.json` exposes a `tracker_backend` setting that takes
@@ -68,8 +69,11 @@ No output, WebRTC, Smart Video, or WebRTC + Smart Video, not another AIP to
 install. The matched one-camera screen includes OSD-on and OSD-off variants;
 `-osd` names the profiles with detection overlays enabled. The benchmark reports
 camera processing rate separately from the quality of the video delivered or
-saved. Camera-count limits apply to no-output pipelines, not to these
-one-camera output observations.
+saved. The camera-count tests used 30 FPS H.264 RTSP inputs: 1280×720 on both
+stations, plus a separate 1920×1080 input test on EX5 only. All three detectors
+used a 640×640 model input. The matched output tests kept the camera at
+1280×720 and varied the encoded output settings; they do not establish a
+multi-camera limit with video output enabled.
 
 ## Node-RED dashboard
 
@@ -217,7 +221,7 @@ trained for one scene.
 
 The [Hugging Face model repository](https://huggingface.co/Edgematrix-JP/AIPV1EMI0001/tree/ae3bd8c672013b3bb04a9af262130dcbaa41a109/orin-nx-16gb-jp6.0) provides the three **v7.0.0** TensorRT engines tested on the station. Each download is pinned to an immutable Hub commit and its checksum is recorded in the corresponding flavor configuration. EAIS Tools packages the selected `.engine` from `models/AIPV1EMI0001_Yolo_Detector/1/`.
 
-The v7.1.0 release reuses these engine assets; their pinned URLs and checksums are unchanged.
+The current AIP uses these same engine assets; their pinned URLs and checksums are unchanged.
 
 | Flavor | Deployment engine filename | SHA-256 |
 |---|---|---|

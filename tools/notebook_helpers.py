@@ -11,8 +11,10 @@ import flavors
 
 ROOT = Path(__file__).resolve().parents[1]
 ENV_HELP = (
-    "Create the isolated environment with: python3 tools/notebook_helpers.py environment "
-    "<environment-directory>, then select its AIP tutorial kernel and restart the notebook. "
+    "Select an AIP tutorial kernel in Jupyter (Kernel > Change Kernel), restart it, "
+    "and run from the first cell. Updating the checkout does not switch an open notebook's kernel. "
+    "If no compatible kernel is installed, create one from an App-Builder terminal with: "
+    "python3 tools/notebook_helpers.py environment ~/.venvs/aip-tutorial. "
     "Do not downgrade the station's global NumPy or replace its NVIDIA GPU packages."
 )
 
@@ -47,7 +49,8 @@ def check_runtime(measurements=False):
 
     if int(numpy.__version__.split(".")[0]) != 1:
         raise RuntimeError(f"NumPy {numpy.__version__} is incompatible with this JetPack 6.0 "
-                           f"tutorial's NVIDIA ONNX Runtime build. {ENV_HELP}")
+                           f"tutorial's NVIDIA ONNX Runtime build. "
+                           f"Current interpreter: {sys.executable}. {ENV_HELP}")
     if sys.prefix == sys.base_prefix:
         raise RuntimeError(f"Select the isolated AIP tutorial kernel before running this lesson. {ENV_HELP}")
     modules = ["torch", "torchvision", "onnx", "onnxruntime", "onnxsim", "cv2",
