@@ -156,19 +156,49 @@ class CallbackTests(unittest.TestCase):
                                     for message in messages))
                 pva_config.write_text(original_pva)
 
-    def test_missing_vpi_binding_falls_back_to_cuda(self):
-        root = self.make_tracker_workspace()
-        self.callback.options = {"tracker_backend": "auto"}
-        with patch.object(self.callback_module, "PVA_TRACKER_QUALIFIED", True), \
-                patch.dict(sys.modules, {"vpi": None}):
-            self.callback.initialize()
-        active = root / "configs/config_tracker_NvDCF_perf.yml"
-        self.assertEqual(active.read_bytes(),
-                         (root / "configs/config_tracker_NvDCF_cuda.yml").read_bytes())
-        with patch.dict(sys.modules, {"vpi": None}):
+    @staticmethod
+    def fake_vpi(status, message=b""):
+        def write_message(buffer, _length):
+            buffer.value = message
+            return status
+
+        return types.SimpleNamespace(
+            vpiStreamCreate=Mock(return_value=status),
+            vpiStreamDestroy=Mock(),
+            vpiGetLastStatusMessage=Mock(side_effect=write_message),
+        )
+
+    def test_pva_probe_uses_native_vpi_without_python_binding(self):
+        vpi = self.fake_vpi(0)
+        with patch.dict(sys.modules, {"vpi": None}), \
+                patch.object(self.callback_module.ctypes, "CDLL", return_value=vpi) as cdll:
             available, reason = self.callback_module._pva_backend_available()
-        self.assertFalse(available)
-        self.assertIn("unavailable", reason)
+        self.assertTrue(available, reason)
+        cdll.assert_called_once_with("libnvvpi.so.3")
+        self.assertEqual(vpi.vpiStreamCreate.call_args.args[0], 1 << 2)
+        vpi.vpiStreamDestroy.assert_called_once()
+
+    def test_pva_probe_failure_falls_back_to_cuda(self):
+        root = self.make_tracker_workspace()
+        active = root / "configs/config_tracker_NvDCF_perf.yml"
+        cases = (
+            ("library", {"side_effect": OSError("libnvvpi.so.3: cannot open")},
+             "native VPI library is unavailable"),
+            ("stream", {"return_value": self.fake_vpi(12, b"(EGL_NOT_INITIALIZED)")},
+             "(status 12): (EGL_NOT_INITIALIZED)"),
+        )
+        for case, cdll, expected in cases:
+            with self.subTest(case=case):
+                self.logger.reset_mock()
+                self.callback.options = {"tracker_backend": "pva"}
+                with patch.object(self.callback_module, "PVA_TRACKER_QUALIFIED", True), \
+                        patch.object(self.callback_module.ctypes, "CDLL", **cdll):
+                    self.callback.initialize()
+                self.assertEqual(active.read_bytes(),
+                                 (root / "configs/config_tracker_NvDCF_cuda.yml").read_bytes())
+                self.assertIn(expected, self.logger.warning.call_args.args[0])
+                if case == "stream":
+                    cdll["return_value"].vpiStreamDestroy.assert_not_called()
 
     def test_intermittent_analytics_are_aggregated_in_either_order(self):
         analytics = {

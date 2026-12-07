@@ -1,4 +1,4 @@
-import importlib
+import ctypes
 import json
 import os
 import re
@@ -20,8 +20,11 @@ CUDA_TRACKER_CONFIG = "config_tracker_NvDCF_cuda.yml"
 PVA_TRACKER_CONFIG = "config_tracker_NvDCF_pva.yml"
 TRACKER_CONFIG = "config_tracker_NvDCF_perf.yml"
 PVA_MAX_TRACKED_TARGETS = 512
-# Enable only after actual NvDCF-PVA qualification on the supported UP8 hardware/runtime.
+# Enable only after actual NvDCF-PVA qualification on the supported hardware and runtime.
 PVA_TRACKER_QUALIFIED = False
+# DeepStream's tracker uses the native VPI library; no VPI Python package is required.
+VPI_LIBRARY = "libnvvpi.so.3"
+VPI_BACKEND_PVA = 1 << 2
 
 
 def _read_config_integer(config_path: Path, key: str) -> int:
@@ -37,14 +40,29 @@ def _read_config_integer(config_path: Path, key: str) -> int:
 
 def _pva_backend_available() -> tuple[bool, str]:
     try:
-        vpi = importlib.import_module("vpi")
-    except ImportError:
-        return False, "VPI Python binding is unavailable"
+        vpi = ctypes.CDLL(VPI_LIBRARY)
+        create_stream = vpi.vpiStreamCreate
+        destroy_stream = vpi.vpiStreamDestroy
+    except (OSError, AttributeError) as error:
+        return False, f"native VPI library is unavailable: {error}"
 
-    backend = getattr(vpi, "Backend", None)
-    if backend is None or getattr(backend, "PVA", None) is None:
-        return False, "VPI PVA backend is unavailable"
-    return True, "VPI PVA backend is present"
+    create_stream.argtypes = [ctypes.c_uint64, ctypes.POINTER(ctypes.c_void_p)]
+    create_stream.restype = ctypes.c_int
+    destroy_stream.argtypes = [ctypes.c_void_p]
+    destroy_stream.restype = None
+
+    stream = ctypes.c_void_p()
+    status = create_stream(VPI_BACKEND_PVA, ctypes.byref(stream))
+    if status != 0:
+        detail = ""
+        get_message = getattr(vpi, "vpiGetLastStatusMessage", None)
+        if get_message is not None:
+            buffer = ctypes.create_string_buffer(256)
+            get_message(buffer, ctypes.c_int32(len(buffer)))
+            detail = buffer.value.decode(errors="replace").strip()
+        return False, f"VPI could not open a PVA stream (status {status}){': ' + detail if detail else ''}"
+    destroy_stream(stream)
+    return True, "VPI opened a PVA stream"
 
 
 def _validate_pva_config(config_path: Path, manifest_path: Path) -> None:

@@ -21,7 +21,7 @@
 # DEALINGS IN THE SOFTWARE.
 ################################################################################
 # Candidate configuration only. PVA selection remains disabled until qualified
-# with the supported UP8 DeepStream/VPI runtime on EX5 and EX7.
+# with the supported DeepStream/VPI runtime on EX5 and EX7.
 
 BaseConfig:
   minDetectorConfidence: 0
