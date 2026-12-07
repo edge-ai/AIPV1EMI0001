@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v7.1.1 - 2026-12-07
+
+- fix: Make the build notebooks request the isolated AIP tutorial kernel by default, and clarify how to switch an already open notebook out of the incompatible system Python runtime
+
 ## v7.1.0 - 2026-12-07
 
 - fix: Use an isolated notebook kernel with compatible NumPy/OpenCV versions for the JetPack 6.0 NVIDIA ONNX Runtime build; keep Python and Bash cells on the same interpreter and check optional measurement dependencies before downloading data
