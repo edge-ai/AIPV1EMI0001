@@ -577,9 +577,24 @@ class ComparisonNotebookTests(unittest.TestCase):
         ex3 = table_rows(capacity.camera_table(station_records("EX3", V2_EX3_FILES), self.models,
                                                [("720p", "base")]))
         ex5 = table_rows(capacity.camera_table(self.records, self.models, BASELINE_COLUMNS))
-        table = reference_text.split("| Model | EX3 720p | EX5 720p | EX5 1080p |", 1)[1].split("\n\n", 1)[0]
+        table = reference_text.split(
+            "| Model | EX3 input 1280×720 | EX5 input 1280×720 | EX5 input 1920×1080 |", 1
+        )[1].split("\n\n", 1)[0]
         self.assertEqual(table_rows("header" + table), [a + b[1:] for a, b in zip(ex3, ex5)])
         self.assertIn(f"]({os.path.relpath(RESULTS / 'comparison.png', NOTEBOOKS)})", reference_text)
+
+    def test_capacity_section_distinguishes_camera_model_and_output_resolutions(self):
+        for expected in (
+            "incoming camera video",
+            "EX3 was tested at **1280×720 only**",
+            "EX5 was tested separately at **1280×720 and 1920×1080**",
+            "30 FPS H.264 RTSP streams",
+            "model tensor was 640×640",
+            "encoded output resolutions",
+            "source remained 1280×720 at 30 FPS in every case",
+        ):
+            with self.subTest(condition=expected):
+                self.assertIn(expected, self.text)
 
     def test_the_comparison_lesson_links_detailed_measurement_evidence(self):
         for expected in ("## 4. Where do these results come from?",
