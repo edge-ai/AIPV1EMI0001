@@ -2,6 +2,8 @@
 
 Learn how to build and deploy an **AI Processor (AIP)** on the [EdgeAI Station](https://edgematrix.com). This training uses `AIPV1EMI0001`, a working object-detection application, to demonstrate model integration, business logic and a dashboard. You choose the YOLO model that fits your application and licensing requirements.
 
+**AIP source version: 7.1.1** ([manifest](manifest.json), [changelog](CHANGELOG.md)). Use the notebooks in this checkout for the tutorials. For installable packages, see [published releases](https://github.com/edge-ai/AIPV1EMI0001/releases).
+
 ![YOLO object detection for traffic and industrial environments](doc/assets/hero.jpg)
 
 ## What is an AI Processor?
@@ -54,6 +56,8 @@ The build notebooks request that kernel by default. Updating the checkout does n
 
 Use these measurements as one input to model selection, then evaluate on your own hardware and scenes. Results cover two stations: the **EX5** (Jetson Orin NX 16 GB) and the **EX3** (Jetson Orin Nano 8 GB).
 
+The two camera-count columns use **1280×720 input at 30 FPS** (H.264 over RTSP), with video output off. That is the resolution of each incoming stream; the detector processes **640×640** images. EX5 was also tested with **1920×1080** input and sustained the same counts. EX3 was not tested at that resolution.
+
 | Model and build notebook | mAP 50:95, 80 COCO classes (published) | mAP 50:95, car / person / truck | FP16 ms per image (EX5, batch 1) | EX5 cameras, no output | EX3 cameras, no output |
 |---|---:|---:|---:|---:|---:|
 | [YOLOv7-tiny](notebooks/01-build-yolov7.ipynb) | 37.13 (n/a) | 39.41 | 8.4 | 4 | 3 |
@@ -66,9 +70,9 @@ Use these measurements as one input to model selection, then evaluate on your ow
 
 **Reading batch results:** batch size is the number of images in one inference request, not a camera count. The [comparison lesson](notebooks/04-compare-models.ipynb) explains how to read per-image and whole-request times, and what the results mean for a one-camera pipeline.
 
-**Camera counts** are 720p30 H.264 cameras per pipeline with video output off. Every camera had to average at least **29 processed FPS** over 120 seconds after a 45-second warm-up. A count is reported when it passed at least two attempts, failed none, and the next count failed at least once; † marks a higher count that passed only sometimes. Both stations ran JetPack 6.0 at their highest power mode: MAXN on the EX5 and 15 W on the EX3. On the EX5, 1080p cameras gave the same counts; the EX3 was not tested at 1080p.
+**Camera counts** are per pipeline. Every camera had to average at least **29 processed FPS** over 120 seconds after a 45-second warm-up. A count is reported when it passed at least two attempts, failed none, and the next count failed at least once; † marks a higher count that passed only sometimes. Both stations ran JetPack 6.0 at their highest power mode: MAXN on the EX5 and 15 W on the EX3.
 
-The capacity searches in the table used different scenes. In the [same-camera EX3/EX5 comparison](doc/benchmarks/capacity/matched.md), **both boxes processed about 30 FPS in all 33 cases**, but visualization ran at different rates. With WebRTC alone, overlays on and a 2 Mbps target, EX3 delivered **28.80–29.40 FPS at 640×360**, **22.04–22.74 FPS at 1280×720**, and **15.90–16.63 FPS at 1920×1080** across the three models. EX5 delivered **29.95–30.00 FPS** at all three output sizes. The input stayed 720p30.
+The capacity searches in the table used different scenes. In the separate [same-camera EX3/EX5 comparison](doc/benchmarks/capacity/matched.md), the **input stayed at 1280×720 and 30 FPS** on both stations. Both boxes processed about 30 FPS in all 33 cases, but visualization ran at different rates. With WebRTC alone, overlays on and a 2 Mbps target, EX3 delivered **28.80–29.40 FPS at 640×360**, **22.04–22.74 FPS at 1280×720**, and **15.90–16.63 FPS at 1920×1080** across the three models. EX5 delivered **29.95–30.00 FPS** at all three encoded output sizes.
 
 These are measured publisher rates over 20 seconds, not browser playback or guaranteed maximum sustainable rates. Missing the 30 FPS target does not mean visualization is unavailable: for example, YOLOv7-tiny and YOLOv10n delivered 28.80 FPS at 640×360. Packet gaps and saved-clip quality are reported separately; a lower average alone cannot establish smooth playback.
 
@@ -80,7 +84,7 @@ The [comparison notebook](notebooks/04-compare-models.ipynb) explains these resu
 
 Three SHA-256-verified **v7.0.0** engines are available from the [Hugging Face model repository](https://huggingface.co/Edgematrix-JP/AIPV1EMI0001/tree/ae3bd8c672013b3bb04a9af262130dcbaa41a109/orin-nx-16gb-jp6.0). These exact binaries were used in the EX5 camera-capacity tests. They target a Jetson Orin NX 16 GB with JetPack 6.0 / TensorRT 8.6; rebuild for a different GPU or TensorRT version.
 
-The v7.1.1 release reuses these engine assets; their pinned URLs and checksums are unchanged.
+The current AIP uses these same engine assets; their pinned URLs and checksums are unchanged.
 
 | Model | Download | SHA-256 |
 |---|---|---|
