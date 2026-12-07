@@ -32,7 +32,7 @@ that fits your application and license requirements, then follow its build noteb
 
 ### Where model settings live
 
-The GitHub v7.0.0 archive contains **one AIP with YOLO26n**. To use another
+The GitHub v7.1.0 archive contains **one AIP with YOLO26n**. To use another
 detector, follow its build notebook instead. All three builds use the same AIP
 ID: installing another flavor is a replacement, not a side-by-side
 installation. There is no `options.json` or runtime model selector.
@@ -212,6 +212,8 @@ trained for one scene.
 ### TensorRT engine files
 
 The [Hugging Face model repository](https://huggingface.co/Edgematrix-JP/AIPV1EMI0001/tree/ae3bd8c672013b3bb04a9af262130dcbaa41a109/orin-nx-16gb-jp6.0) provides the three **v7.0.0** TensorRT engines tested on the station. Each download is pinned to an immutable Hub commit and its checksum is recorded in the corresponding flavor configuration. EAIS Tools packages the selected `.engine` from `models/AIPV1EMI0001_Yolo_Detector/1/`.
+
+The v7.1.0 release reuses these engine assets; their pinned URLs and checksums are unchanged.
 
 | Flavor | Deployment engine filename | SHA-256 |
 |---|---|---|

@@ -44,6 +44,8 @@ cd /data/aip && git clone https://github.com/edge-ai/AIPV1EMI0001.git
 
 Open the build notebook for your chosen model under `AIPV1EMI0001/notebooks/`. It takes you from pretrained weights to an installable package, then tests it on sample video. Don't build over an AIP that is already in use.
 
+Follow the notebook's **isolated AIP tutorial kernel** setup first. It keeps the station's NVIDIA GPU packages while selecting compatible NumPy/OpenCV versions; do not downgrade shared station packages to resolve a notebook import error. Optional model measurements verify TensorRT Python bindings against the station SDK and, if absent, extract the matching NVIDIA package under `tmp/` without installing system packages.
+
 **To install a package or connect the dashboard**, see the [user manual](doc/USER_MANUAL.md).
 
 ## Measured results
@@ -75,6 +77,8 @@ The [comparison notebook](notebooks/04-compare-models.ipynb) explains these resu
 ## Prebuilt TensorRT engines
 
 Three SHA-256-verified **v7.0.0** engines are available from the [Hugging Face model repository](https://huggingface.co/Edgematrix-JP/AIPV1EMI0001/tree/ae3bd8c672013b3bb04a9af262130dcbaa41a109/orin-nx-16gb-jp6.0). These exact binaries were used in the EX5 camera-capacity tests. They target a Jetson Orin NX 16 GB with JetPack 6.0 / TensorRT 8.6; rebuild for a different GPU or TensorRT version.
+
+The v7.1.0 release reuses these engine assets; their pinned URLs and checksums are unchanged.
 
 | Model | Download | SHA-256 |
 |---|---|---|

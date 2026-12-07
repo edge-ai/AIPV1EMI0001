@@ -9,7 +9,7 @@ import unittest
 from collections import defaultdict
 from contextlib import redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -620,6 +620,26 @@ class ComparisonNotebookTests(unittest.TestCase):
                     self.assertIn('[ "$MEASURE" = 1 ]', text)
         self.assertIn("MEASURE = False", "\n".join(source(c) for c in notebook("04-compare-models.ipynb")["cells"]))
 
+    def test_failed_runtime_check_keeps_measurement_shell_cells_disabled(self):
+        cell = next(source(c) for c in notebook("04-compare-models.ipynb")["cells"]
+                    if c["id"] == "measure-switch")
+        helper = Mock()
+        helper.check_runtime.side_effect = RuntimeError("missing TensorRT Python")
+        previous = Path.cwd()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "tools").mkdir()
+            (root / "tools/compare_models.py").touch()
+            try:
+                os.chdir(root)
+                with patch.dict(sys.modules, {"notebook_helpers": helper}), patch.dict(os.environ), \
+                        patch.object(sys, "path", sys.path.copy()):
+                    with self.assertRaisesRegex(RuntimeError, "missing TensorRT Python"):
+                        exec(cell.replace("MEASURE = False", "MEASURE = True"), {})
+                    self.assertEqual(os.environ["MEASURE"], "0")
+            finally:
+                os.chdir(previous)
+
     def test_coco_download_is_skipped_when_the_data_is_already_present(self):
         coco_cell = next(source(cell) for cell in notebook("04-compare-models.ipynb")["cells"]
                          if cell.get("id") == "coco")
@@ -641,7 +661,8 @@ class ComparisonNotebookTests(unittest.TestCase):
             result = subprocess.run(
                 ["bash", "-c", coco_cell.removeprefix("%%bash\n")],
                 cwd=root,
-                env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "MEASURE": "1"},
+                env={**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "MEASURE": "1",
+                     "PYTHON": str(python3)},
                 capture_output=True,
                 text=True,
             )
