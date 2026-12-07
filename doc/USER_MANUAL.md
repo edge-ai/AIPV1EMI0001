@@ -44,7 +44,7 @@ supported station runtime.
 | What you want to change | Where to change it |
 |---|---|
 | One detector's engine or inference settings | Edit [`flavors/<id>/`](../flavors/): `flavor.json` describes the model and engine; the `.txt` and `config.pbtxt` files configure DeepStream and Triton. |
-| CUDA tracking or counting for every detector | Edit the shared [`configs/config_tracker_NvDCF_perf.yml`](../configs/config_tracker_NvDCF_perf.yml) or [`callback.py`](../callback.py). The shared class list lives in [`labels-rev3.txt`](../models/AIPV1EMI0001_Yolo_Detector/labels-rev3.txt). |
+| CUDA tracking or counting for every detector | Edit the shared [`configs/config_tracker_NvDCF_cuda.yml`](../configs/config_tracker_NvDCF_cuda.yml) and copy it to [`configs/config_tracker_NvDCF_perf.yml`](../configs/config_tracker_NvDCF_perf.yml), or edit [`callback.py`](../callback.py). Each pipeline start copies the CUDA file over the active `perf` file, so an edit made only to `perf` is lost. The shared class list lives in [`labels-rev3.txt`](../models/AIPV1EMI0001_Yolo_Detector/labels-rev3.txt). |
 | Tracker backend | Set `tracker_backend` in the packaged `options.json` to `cuda`, `auto` or `pva`; changes apply after restarting the pipeline. CUDA remains the safe fallback if PVA support, qualification or configuration checks fail. The PVA YAML is a candidate and has not been hardware-qualified. |
 
 For example, in a **development checkout**, `python3 tools/flavors.py use yolov10` copies the YOLOv10n
