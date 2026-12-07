@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- feat: Add a pipeline-local NvDCF backend selector and packaged PVA candidate config; keep CUDA as the default and fail closed to the CUDA baseline until runtime capability and hardware qualification are established
+
 ## v7.1.0 - 2026-12-07
 
 - fix: Use an isolated notebook kernel with compatible NumPy/OpenCV versions for the JetPack 6.0 NVIDIA ONNX Runtime build; keep Python and Bash cells on the same interpreter and check optional measurement dependencies before downloading data

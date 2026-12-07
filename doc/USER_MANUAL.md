@@ -35,12 +35,16 @@ that fits your application and license requirements, then follow its build noteb
 The GitHub v7.1.0 archive contains **one AIP with YOLO26n**. To use another
 detector, follow its build notebook instead. All three builds use the same AIP
 ID: installing another flavor is a replacement, not a side-by-side
-installation. There is no `options.json` or runtime model selector.
+installation. `options.json` exposes a `tracker_backend` setting that takes
+effect at the next pipeline start. It defaults to `cuda`; `auto` and `pva`
+currently keep CUDA selected until NvDCF PVA execution is qualified on the
+supported station runtime.
 
 | What you want to change | Where to change it |
 |---|---|
 | One detector's engine or inference settings | Edit [`flavors/<id>/`](../flavors/): `flavor.json` describes the model and engine; the `.txt` and `config.pbtxt` files configure DeepStream and Triton. |
-| Tracking or counting for every detector | Edit the shared [`configs/config_tracker_NvDCF_perf.yml`](../configs/config_tracker_NvDCF_perf.yml) or [`callback.py`](../callback.py). The shared class list lives in [`labels-rev3.txt`](../models/AIPV1EMI0001_Yolo_Detector/labels-rev3.txt). |
+| CUDA tracking or counting for every detector | Edit the shared [`configs/config_tracker_NvDCF_perf.yml`](../configs/config_tracker_NvDCF_perf.yml) or [`callback.py`](../callback.py). The shared class list lives in [`labels-rev3.txt`](../models/AIPV1EMI0001_Yolo_Detector/labels-rev3.txt). |
+| Tracker backend | Set `tracker_backend` in the packaged `options.json` to `cuda`, `auto` or `pva`; changes apply after restarting the pipeline. CUDA remains the safe fallback if PVA support, qualification or configuration checks fail. The PVA YAML is a candidate and has not been hardware-qualified. |
 
 For example, in a **development checkout**, `python3 tools/flavors.py use yolov10` copies the YOLOv10n
 inference settings into the top-level `configs/` and `models/` folders, where the

@@ -1,0 +1,12 @@
+{
+    "tracker_backend": {
+        "value_type": "literal",
+        "default": "cuda",
+        "allowed_values": [
+            "auto",
+            "cuda",
+            "pva"
+        ],
+        "description": "Tracker backend for the next pipeline start. PVA is selected only after runtime and tracker qualification; otherwise CUDA is used."
+    }
+}

@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 import types
 import unittest
 import warnings
@@ -38,6 +39,7 @@ class CallbackTests(unittest.TestCase):
         module = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, modules):
             spec.loader.exec_module(module)
+        cls.callback_module = module
         cls.callback_class = module.UserCustomCallback
 
     def setUp(self):
@@ -46,6 +48,19 @@ class CallbackTests(unittest.TestCase):
         self.callback.pgie_classes = ["car", "person", "truck"]
         self.callback.input_sources = {}
         self.callback.initialize()
+
+    def make_tracker_workspace(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        configs = root / "configs"
+        configs.mkdir()
+        for name in ("config_tracker_NvDCF_cuda.yml", "config_tracker_NvDCF_perf.yml",
+                     "config_tracker_NvDCF_pva.yml"):
+            shutil.copy2(ROOT / "configs" / name, configs / name)
+        shutil.copy2(ROOT / "manifest.json", root / "manifest.json")
+        self.callback.local_aip_dir_path = str(root)
+        return root
 
     @staticmethod
     def frame(source_id=0, number=1, classes=(), analytics=None):
@@ -69,6 +84,91 @@ class CallbackTests(unittest.TestCase):
 
     def merge(self, *batches):
         return self.callback.merge_and_analyze(list(batches), list(range(len(batches))))
+
+    def test_tracker_backend_defaults_to_cuda_and_restores_pipeline_local_config(self):
+        root = self.make_tracker_workspace()
+        active = root / "configs/config_tracker_NvDCF_perf.yml"
+        active.write_text("stale PVA selection")
+        self.callback.initialize()
+        self.assertEqual(active.read_bytes(),
+                         (root / "configs/config_tracker_NvDCF_cuda.yml").read_bytes())
+        self.assertEqual(
+            (root / "configs/config_tracker_NvDCF_cuda.yml").read_bytes(),
+            (ROOT / "configs/config_tracker_NvDCF_perf.yml").read_bytes(),
+        )
+        self.assertIn("requested=cuda, effective=cuda", self.logger.info.call_args.args[0])
+
+    def test_auto_and_explicit_pva_fail_closed_until_qualified(self):
+        root = self.make_tracker_workspace()
+        active = root / "configs/config_tracker_NvDCF_perf.yml"
+        for requested in ("auto", "pva"):
+            with self.subTest(requested=requested):
+                self.logger.reset_mock()
+                active.write_text("previous pipeline-local selection")
+                self.callback.options = {"tracker_backend": requested}
+                self.callback.initialize()
+                self.assertEqual(active.read_bytes(),
+                                 (root / "configs/config_tracker_NvDCF_cuda.yml").read_bytes())
+                messages = [call.args[0] for call in
+                            self.logger.info.call_args_list + self.logger.warning.call_args_list]
+                self.assertTrue(any("not qualified" in message for message in messages))
+                if requested == "pva":
+                    self.logger.warning.assert_called()
+
+    def test_qualified_pva_selection_requires_the_full_configured_capacity(self):
+        root = self.make_tracker_workspace()
+        self.callback.options = {"tracker_backend": "pva"}
+        with patch.object(self.callback_module, "PVA_TRACKER_QUALIFIED", True), \
+                patch.object(self.callback_module, "_pva_backend_available",
+                             return_value=(True, "mocked PVA capability")):
+            self.callback.initialize()
+        active = root / "configs/config_tracker_NvDCF_perf.yml"
+        self.assertEqual(active.read_bytes(),
+                         (root / "configs/config_tracker_NvDCF_pva.yml").read_bytes())
+        self.assertIn("effective=pva", self.logger.info.call_args.args[0])
+
+    def test_invalid_or_over_capacity_pva_candidate_keeps_cuda(self):
+        root = self.make_tracker_workspace()
+        pva_config = root / "configs/config_tracker_NvDCF_pva.yml"
+        original_pva = pva_config.read_text()
+        cases = (
+            ("missing", None),
+            ("capacity", original_pva.replace("maxTargetsPerStream: 50",
+                                                "maxTargetsPerStream: 65")),
+            ("setting", original_pva.replace("useHog: 1", "useHog: 0")),
+        )
+        for case, contents in cases:
+            with self.subTest(case=case):
+                pva_config.write_text(original_pva if contents is None else contents)
+                if case == "missing":
+                    pva_config.unlink()
+                self.callback.options = {"tracker_backend": "pva"}
+                with patch.object(self.callback_module, "PVA_TRACKER_QUALIFIED", True), \
+                        patch.object(self.callback_module, "_pva_backend_available",
+                                     return_value=(True, "mocked PVA capability")):
+                    self.callback.initialize()
+                active = root / "configs/config_tracker_NvDCF_perf.yml"
+                self.assertEqual(active.read_bytes(),
+                                 (root / "configs/config_tracker_NvDCF_cuda.yml").read_bytes())
+                messages = [call.args[0] for call in
+                            self.logger.info.call_args_list + self.logger.warning.call_args_list]
+                self.assertTrue(any("PVA tracker candidate rejected" in message
+                                    for message in messages))
+                pva_config.write_text(original_pva)
+
+    def test_missing_vpi_binding_falls_back_to_cuda(self):
+        root = self.make_tracker_workspace()
+        self.callback.options = {"tracker_backend": "auto"}
+        with patch.object(self.callback_module, "PVA_TRACKER_QUALIFIED", True), \
+                patch.dict(sys.modules, {"vpi": None}):
+            self.callback.initialize()
+        active = root / "configs/config_tracker_NvDCF_perf.yml"
+        self.assertEqual(active.read_bytes(),
+                         (root / "configs/config_tracker_NvDCF_cuda.yml").read_bytes())
+        with patch.dict(sys.modules, {"vpi": None}):
+            available, reason = self.callback_module._pva_backend_available()
+        self.assertFalse(available)
+        self.assertIn("unavailable", reason)
 
     def test_intermittent_analytics_are_aggregated_in_either_order(self):
         analytics = {

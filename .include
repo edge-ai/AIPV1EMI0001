@@ -21,3 +21,5 @@ doc/USER_MANUAL.md
 doc/assets/hero.jpg
 LICENSE
 LICENSE.weights
+configs/config_tracker_NvDCF_cuda.yml
+configs/config_tracker_NvDCF_pva.yml
