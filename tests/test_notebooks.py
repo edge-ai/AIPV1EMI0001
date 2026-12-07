@@ -154,6 +154,15 @@ class NotebookStructureTests(unittest.TestCase):
 
 
 class BuildNotebookStructureTests(unittest.TestCase):
+    def test_build_notebooks_request_the_kernel_created_by_default_setup(self):
+        with patch.object(sys, "argv", ["notebook_helpers.py", "environment", "/tmp/aip-tutorial"]), \
+                patch.object(notebook_helpers, "create_environment") as create:
+            notebook_helpers.main()
+        kernel_name = create.call_args.args[1]
+        for name in BUILD.values():
+            with self.subTest(notebook=name):
+                self.assertEqual(NB[name].raw["metadata"]["kernelspec"]["name"], kernel_name)
+
     def test_the_three_notebooks_follow_the_same_steps(self):
         sequences = {}
         for flavor_id, name in BUILD.items():
