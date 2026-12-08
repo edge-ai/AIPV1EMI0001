@@ -8,5 +8,15 @@
             "pva"
         ],
         "description": "Tracker backend for the next pipeline start. PVA is selected only after runtime and tracker qualification; otherwise CUDA is used."
+    },
+    "model_flavor": {
+        "value_type": "literal",
+        "default": "yolo26",
+        "allowed_values": [
+            "yolo26",
+            "yolov10",
+            "yolov7"
+        ],
+        "description": "YOLO detector this pipeline runs: yolo26 (YOLO26n), yolov10 (YOLOv10n), yolov7 (YOLOv7-tiny)"
     }
 }

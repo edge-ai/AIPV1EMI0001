@@ -5,7 +5,7 @@
     python3 tools/check_package.py --archive AIPV1EMI0001_dist.tgz
 
 The expected set is what EAIS Tools 0.9.2 copies by itself (EAIS_FILES plus the
-config and engine of the active flavor, see tools/flavors.py) plus every file
+configurations and engine of every flavor, see tools/flavors.py) plus every file
 listed in .include. A missing, unexpected or modified file is an error, so
 source models, credentials, node_modules or caches can never ship unnoticed.
 This is a release CI safeguard, not a prerequisite for the native EAIS Tools
@@ -22,9 +22,10 @@ import flavors
 MODEL_DIR = flavors.MODEL_DIR
 
 EAIS_FILES = {
-    "manifest.json", "callback.py", "README.md", "CHANGELOG.md", "DESIGN.md", "PRODUCT.md",
+    "manifest.json", "options.json", "callback.py", "README.md", "CHANGELOG.md", "DESIGN.md", "PRODUCT.md",
     "resources/logo.png",
     "configs/config_tracker_NvDCF_perf.yml",
+    f"configs/{flavors.DEFAULT_INFER_CONFIG}",
     f"{MODEL_DIR}/config.pbtxt",
     f"{MODEL_DIR}/labels-rev3.txt",
     f"{MODEL_DIR}/libnvds_infercustomparser.so",
@@ -32,9 +33,13 @@ EAIS_FILES = {
 
 
 def eais_files(root):
-    """EAIS_FILES plus the files that belong to the active flavor, after checking it is consistent."""
-    flavor = flavors.load(root, flavors.check(root))
-    return EAIS_FILES | {f"configs/{flavor['infer_config']}", f"{MODEL_DIR}/1/{flavor['engine']}"}
+    """EAIS_FILES plus the files of every flavor, after checking the default flavor is consistent."""
+    flavors.check(root)
+    names = set(EAIS_FILES)
+    for flavor in flavors.all_flavors(root):
+        names |= {f"configs/{flavor['infer_config']}", f"configs/{flavors.TRITON_VARIANT.format(id=flavor['id'])}",
+                  f"{MODEL_DIR}/1/{flavor['engine']}"}
+    return names
 
 
 class PackageError(AssertionError):
@@ -83,8 +88,6 @@ def expected_hashes(root):
         names = eais_files(root) | include_entries(root)
     except flavors.FlavorError as error:
         raise PackageError(str(error)) from error
-    if (root / "options.json").is_file():
-        names.add("options.json")
     hashes = {}
     for name in sorted(names):
         path = root / name

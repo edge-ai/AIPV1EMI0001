@@ -390,7 +390,7 @@ class BuildNotebookBehaviourTests(unittest.TestCase):
             trtexec.write_text("#!/bin/bash\necho '&&&& FAILED'\n")
             self.assertNotEqual(self.run_cell(station, flavor_id, "smoke").returncode, 0)
 
-    def test_packaging_uses_native_eais_tools_and_ships_one_flavor(self):
+    def test_packaging_uses_native_eais_tools_and_ships_every_flavor(self):
         for flavor_id, station in self.each_flavor():
             station.add_package_sources(flavor_id)
             (station.root / "tools/check_package.py").unlink()
@@ -404,9 +404,12 @@ class BuildNotebookBehaviourTests(unittest.TestCase):
                 "eais-tools aip build --uuid AIPV1EMI0001 --include-file .include",
                 "eais-tools aip export --uuid AIPV1EMI0001"])
             check_package.check_archive(archive, check_package.check_dist(station.root))
-            engines = [p.name for p in (station.root / "dist" / MODEL_DIR / "1").glob("*.engine")]
-            self.assertEqual(engines, [flavors.load(ROOT, flavor_id)["engine"]])
-            self.assertFalse((station.root / "dist/flavors").exists())
+            engines = sorted(p.name for p in (station.root / "dist" / MODEL_DIR / "1").glob("*.engine"))
+            self.assertEqual(engines, sorted(flavors.load(ROOT, other)["engine"] for other in flavors.flavor_ids(ROOT)))
+            dist = station.root / "dist"
+            self.assertEqual(json.loads((dist / "options.json").read_text())["model_flavor"]["default"], flavor_id)
+            self.assertTrue((dist / "configs" / flavors.TRITON_VARIANT.format(id=flavor_id)).is_file())
+            self.assertFalse((dist / "flavors").exists())
 
     def test_packaging_propagates_native_eais_failures(self):
         for cell, environment in (("build-package", {"EAIS_BUILD_STATUS": "9"}),

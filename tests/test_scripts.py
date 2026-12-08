@@ -192,14 +192,16 @@ class BuildScriptTests(unittest.TestCase):
         self.assertNotIn("success", result.stdout)
         self.assertFalse((self.aip / MODEL_DIR / "libnvds_infercustomparser.so").exists())
 
-    def test_each_flavor_builds_its_own_engine_and_replaces_the_previous_one(self):
+    def test_each_flavor_adds_its_engine_next_to_the_others(self):
+        built = []
         for flavor_id in ("yolov7", "yolov10", "yolo26"):
             with self.subTest(flavor=flavor_id):
                 flavor = self.add_onnx(flavor_id)
                 result = self.build(flavor_id)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                built.append(flavor["engine"])
                 engines = sorted(p.name for p in (self.aip / MODEL_DIR / "1").glob("*.engine"))
-                self.assertEqual(engines, [flavor["engine"]])
+                self.assertEqual(engines, sorted(built))
                 self.assertEqual(flavors.check(self.aip), flavor_id)
                 self.assertTrue((self.aip / MODEL_DIR / "libnvds_infercustomparser.so").is_file())
         build_command = next(call for call in self.station.log() if call.startswith("trtexec"))
@@ -208,6 +210,26 @@ class BuildScriptTests(unittest.TestCase):
                      "--saveEngine=../tmp/engines/yolov7/yolov7-fp16-1x8x8.engine"):
             self.assertIn(flag, build_command)
         self.assertIn("--onnx=../tmp/export/yolov7/yolov7-tiny.onnx", build_command)
+
+    def test_all_builds_every_engine_and_keeps_the_default_flavor(self):
+        flavors.use(self.aip, "yolov10")
+        engines = [self.add_onnx(flavor_id)["engine"] for flavor_id in flavors.flavor_ids(self.aip)]
+        stale = self.aip / MODEL_DIR / "1/retired-flavor.engine"
+        stale.parent.mkdir(parents=True, exist_ok=True)
+        stale.write_text("retired")
+        result = self.build("all")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(sorted(p.name for p in (self.aip / MODEL_DIR / "1").glob("*.engine")), sorted(engines))
+        self.assertEqual(flavors.check(self.aip), "yolov10")
+        self.assertEqual(len([call for call in self.station.log() if call.startswith("trtexec")]), len(engines))
+
+    def test_skipping_engines_keeps_every_installed_engine(self):
+        installed = self.aip / MODEL_DIR / "1/yolov7-fp16-1x8x8.engine"
+        installed.parent.mkdir(parents=True, exist_ok=True)
+        installed.write_text("engine")
+        result = self.build("all", SKIP_ENGINE="1")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(installed.read_text(), "engine")
 
     def test_missing_onnx_points_to_the_exporter(self):
         result = self.build("yolov10")

@@ -1,3 +1,7 @@
+import os
+import re
+import shutil
+import tempfile
 from typing import Any, List
 from numbers import Integral
 
@@ -13,10 +17,70 @@ mlogger = get_logger(name=__name__)
 # Enable only after actual NvDCF-PVA qualification on the supported hardware and runtime.
 PVA_TRACKER_QUALIFIED = False
 
+# Layout written by tools/flavors.py (tests/test_callback.py keeps both in step)
+MODEL_FLAVOR_OPTION = "model_flavor"
+MODEL_DIR = "models/AIPV1EMI0001_Yolo_Detector"
+SELECTED_INFER_CONFIG = "config_infer_primary_detector.txt"
+INFER_VARIANT = "config_infer_primary_detector_{id}.txt"
+TRITON_VARIANT = "triton_{id}.pbtxt"
+FLAVOR_ID = re.compile(r"[a-z0-9]+")
+ENGINE_FILE = re.compile(r'^\s*default_model_filename\s*:\s*"([^"/]+)"', re.MULTILINE)
+
+
+def replace_file(source: str, target: str) -> None:
+    """Copy source over target through a temporary file, so a reader never sees half a file.
+
+    os.replace swaps the directory entry, so a symlink at the target is replaced, never written through."""
+    handle, temporary = tempfile.mkstemp(dir=os.path.dirname(target), prefix=".flavor-")
+    os.close(handle)
+    try:
+        shutil.copyfile(source, temporary)
+        os.replace(temporary, target)
+    except BaseException:
+        if os.path.lexists(temporary):
+            os.unlink(temporary)
+        raise
+
+
+def select_model_flavor(aip_dir: str, flavor: str) -> str:
+    """Make the pipeline's private copy of the AI Processor run the given flavor.
+
+    MS3 gives every pipeline its own copy of the AI Processor and reads the DeepStream and Triton
+    configurations only after initialize() returns, so replacing the two files below is enough: the
+    package carries one engine and one pair of configurations per flavor. Everything is checked before
+    anything is replaced, so a failure leaves the copy on the shipped default. Returns the engine file."""
+    if not isinstance(flavor, str) or not FLAVOR_ID.fullmatch(flavor):
+        raise ValueError(f"invalid {MODEL_FLAVOR_OPTION} option: {flavor!r}")
+    configs = os.path.join(aip_dir, "configs")
+    model_dir = os.path.join(aip_dir, MODEL_DIR)
+    infer = os.path.join(configs, INFER_VARIANT.format(id=flavor))
+    triton = os.path.join(configs, TRITON_VARIANT.format(id=flavor))
+    for path in (infer, triton):
+        if not os.path.isfile(path):
+            raise FileNotFoundError(f"flavor '{flavor}' is not packaged: missing {os.path.relpath(path, aip_dir)}")
+    with open(triton, encoding="utf-8") as stream:
+        declared = ENGINE_FILE.search(stream.read())
+    if declared is None:
+        raise ValueError(f"{os.path.relpath(triton, aip_dir)} does not name an engine (default_model_filename)")
+    engine = os.path.join(model_dir, "1", declared.group(1))
+    if not os.path.isfile(engine) or os.path.getsize(engine) == 0:
+        raise FileNotFoundError(f"flavor '{flavor}' has no engine: {os.path.relpath(engine, aip_dir)} is missing or empty")
+    replace_file(infer, os.path.join(configs, SELECTED_INFER_CONFIG))
+    replace_file(triton, os.path.join(model_dir, "config.pbtxt"))
+    return declared.group(1)
+
 
 class UserCustomCallback(CustomCallback):
     def initialize(self):
         self._configure_tracker_backend()
+        # A failure here makes MS3 disable the callback and report the error in its telemetry, so an
+        # unselectable flavor produces no results instead of results from a model nobody asked for.
+        flavor = (getattr(self, "options", None) or {}).get(MODEL_FLAVOR_OPTION)
+        if flavor is not None:
+            if not self.local_aip_dir_path:
+                raise RuntimeError(f"cannot apply {MODEL_FLAVOR_OPTION}: the pipeline has no private AI Processor copy")
+            engine = select_model_flavor(self.local_aip_dir_path, flavor)
+            mlogger.info(f"{MODEL_FLAVOR_OPTION}={flavor}: running engine {engine}")
         self.data_parser_config = {
             "frame_meta_list":          True,    # For PGIE
             "obj_meta_list":            True,    # For PGIE
