@@ -22,9 +22,10 @@ default is the flavor this checkout calls "active"; `use` sets it.
     models/AIPV1EMI0001_Yolo_Detector/config.pbtxt   the Triton model configuration: a copy of the default flavor's
     LICENSE.weights                        licence texts of the packaged weights
 
-callback.py replaces the last two copies, inside the pipeline's private copy of the AI Processor, when
-a pipeline asks for another flavor. The generated copies are git-ignored so each setting has a single
-source in flavors/<id>/. bin/build.sh runs `use` before every build. The committed options.json,
+The helper in aip_utils/model_flavor.py replaces the inference and Triton configuration copies
+inside the pipeline's private AI Processor when another flavor is selected. The generated copies
+are git-ignored so each setting has a single source in flavors/<id>/.
+bin/build.sh runs `use` before every build. The committed options.json,
 manifest.json, store.json and LICENSE.weights stay in git because they describe the published AI Processor.
 """
 import argparse
@@ -35,7 +36,7 @@ from pathlib import Path
 
 MODEL_DIR = "models/AIPV1EMI0001_Yolo_Detector"
 DEFAULT_INFER_CONFIG = "config_infer_primary_detector.txt"
-# Per-flavor names, mirrored by callback.py (tests/test_callback.py keeps both in step)
+# Per-flavor names, mirrored by aip_utils/model_flavor.py (tests/test_model_flavor.py keeps both in step)
 INFER_VARIANT = "config_infer_primary_detector_{id}.txt"
 TRITON_VARIANT = "triton_{id}.pbtxt"
 GENERATED_CONFIGS = re.compile(r"config_infer_primary_detector_[a-z0-9]+\.txt|triton_[a-z0-9]+\.pbtxt")
