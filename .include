@@ -25,4 +25,5 @@ configs/config_tracker_NvDCF_cuda.yml
 configs/config_tracker_NvDCF_pva.yml
 # Python helpers imported by callback.py.
 aip_utils/__init__.py
+aip_utils/model_flavor.py
 aip_utils/tracker_backend.py

@@ -51,8 +51,10 @@ pipeline is stopped and started again: a running pipeline keeps the detector it 
 
 **How it works.** MS3 gives every pipeline a private copy of the AI Processor and starts
 the [callback](../callback.py) before it reads the DeepStream and Triton configurations.
-`initialize()` copies the chosen flavor's `configs/config_infer_primary_detector_<id>.txt`
-and `configs/triton_<id>.pbtxt` over `configs/config_infer_primary_detector.txt` and
+`initialize()` delegates to [`aip_utils/model_flavor.py`](../aip_utils/model_flavor.py),
+which validates the selected configuration and engine, then copies the chosen flavor's
+`configs/config_infer_primary_detector_<id>.txt` and `configs/triton_<id>.pbtxt`
+over `configs/config_infer_primary_detector.txt` and
 `config.pbtxt` of the model directory named in the manifest (`models/AIPV1EMI0001_Yolo_Detector`)
 in that copy. The package's own files stay as shipped, and they already describe the default flavor.
 
@@ -77,7 +79,7 @@ qualified on the supported station runtime.
 | One detector's engine or inference settings | Edit [`flavors/<id>/`](../flavors/): `flavor.json` describes the model and engine; the `.txt` and `config.pbtxt` files configure DeepStream and Triton. |
 | CUDA tracking or counting for every detector | Edit the shared [`configs/config_tracker_NvDCF_cuda.yml`](../configs/config_tracker_NvDCF_cuda.yml) and copy it to [`configs/config_tracker_NvDCF_perf.yml`](../configs/config_tracker_NvDCF_perf.yml), or edit [`callback.py`](../callback.py). Each pipeline start copies the CUDA file over the active `perf` file, so an edit made only to `perf` is lost. The shared class list lives in [`labels-rev3.txt`](../models/AIPV1EMI0001_Yolo_Detector/labels-rev3.txt). |
 | Tracker backend | Set `tracker_backend` in the packaged `options.json` to `cuda`, `auto` or `pva`; changes apply after restarting the pipeline. CUDA remains the safe fallback if PVA support, qualification or configuration checks fail. The PVA YAML is a candidate and has not been hardware-qualified. The [tracking lesson](../notebooks/05-tracking.ipynb) explains the backends and their measured costs. |
-| Tracker backend selection in another AIP | Copy [`aip_utils/`](../aip_utils/) next to that AIP's `callback.py`, list both files in its `.include`, and follow the steps in [`tracker_backend.py`](../aip_utils/tracker_backend.py). Import the module at the top of `callback.py`: the AIP folder is importable only while the callback loads, and a missing file stops the callback from loading. Avoid generic package names such as `common`, which the station runtime already uses for `common.logmanager`. |
+| Model and tracker selection in another AIP | Copy [`aip_utils/`](../aip_utils/) next to that AIP's `callback.py`, list each Python file in its `.include`, and follow the instructions in [`model_flavor.py`](../aip_utils/model_flavor.py) and [`tracker_backend.py`](../aip_utils/tracker_backend.py). The model helper expects the configuration layout above and matching packaged engines. Import the helpers at the top of `callback.py`: the AIP folder is importable only while the callback loads, and a missing file stops the callback from loading. Avoid generic package names such as `common`, which the station runtime already uses for `common.logmanager`. |
 
 For example, in a **development checkout**, `python3 tools/flavors.py use yolov10` makes
 YOLOv10n the **default flavor**: it copies that flavor's inference settings into

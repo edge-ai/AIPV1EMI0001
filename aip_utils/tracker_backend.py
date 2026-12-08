@@ -8,7 +8,7 @@ opens a PVA stream and the candidate passes its checks. Any failure keeps CUDA.
 
 Use it from another AIP:
 
-1. Copy ``aip_utils/`` next to ``callback.py`` and list both files in ``.include``.
+1. Copy ``aip_utils/`` next to ``callback.py`` and list each Python file in ``.include``.
 2. Import it at the top of ``callback.py``. The AIP folder is importable only
    while the station loads ``callback.py``; an import inside a method fails
    later. A missing module stops the callback from loading, so the pipeline

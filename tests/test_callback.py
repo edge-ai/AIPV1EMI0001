@@ -309,8 +309,8 @@ class CallbackTests(unittest.TestCase):
         self.assertIsNone(data["totals"]["objects"])
 
 
-class ModelFlavorSelectionTests(unittest.TestCase):
-    """initialize() points the pipeline's private AI Processor copy at the flavor chosen by the option."""
+class ModelFlavorCallbackTests(unittest.TestCase):
+    """The callback applies its option through the packaged helper and logs or propagates the result."""
 
     @classmethod
     def setUpClass(cls):
@@ -326,16 +326,16 @@ class ModelFlavorSelectionTests(unittest.TestCase):
         modules["common.logmanager"].get_logger = lambda **_kwargs: cls.logger
         spec = importlib.util.spec_from_file_location("aip_callback_flavor_test", ROOT / "callback.py")
         cls.module = importlib.util.module_from_spec(spec)
-        with patch.dict(sys.modules, modules):
+        with patch.dict(sys.modules, modules), patch.object(sys, "path", [str(ROOT), *sys.path]):
             spec.loader.exec_module(cls.module)
 
     def setUp(self):
         self.logger.reset_mock()
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.station = Station(directory.name)
-        self.aip = self.station.root
-        self.station.add_flavor_sources("yolo26")
+        station = Station(directory.name)
+        self.aip = station.root
+        station.add_flavor_sources("yolo26")
         self.model_dir = self.aip / flavors.MODEL_DIR
         for flavor_id in flavors.flavor_ids(self.aip):
             engine = self.model_dir / "1" / flavors.load(self.aip, flavor_id)["engine"]
@@ -352,92 +352,41 @@ class ModelFlavorSelectionTests(unittest.TestCase):
         return ((self.aip / "configs" / flavors.DEFAULT_INFER_CONFIG).read_bytes(),
                 (self.model_dir / "config.pbtxt").read_bytes())
 
-    def test_the_callback_knows_the_layout_written_by_the_tooling(self):
-        self.assertEqual(self.module.MODEL_FLAVOR_OPTION, flavors.OPTION)
-        self.assertEqual(self.module.model_dir_of(str(self.aip)), str(self.model_dir))
-        self.assertEqual(self.module.SELECTED_INFER_CONFIG, flavors.DEFAULT_INFER_CONFIG)
-        self.assertEqual(self.module.INFER_VARIANT, flavors.INFER_VARIANT)
-        self.assertEqual(self.module.TRITON_VARIANT, flavors.TRITON_VARIANT)
-        for flavor_id in flavors.flavor_ids(self.aip):
-            self.assertTrue(self.module.FLAVOR_ID.fullmatch(flavor_id))
-
-    def test_each_flavor_selects_its_own_configuration_and_engine(self):
-        for flavor_id in ("yolov7", "yolov10", "yolo26", "yolov7"):
-            with self.subTest(flavor=flavor_id):
-                self.callback(model_flavor=flavor_id).initialize()
-                configs = self.aip / "configs"
-                self.assertEqual(self.selected(), (
-                    (configs / flavors.INFER_VARIANT.format(id=flavor_id)).read_bytes(),
-                    (configs / flavors.TRITON_VARIANT.format(id=flavor_id)).read_bytes()))
-                engine = flavors.load(self.aip, flavor_id)["engine"]
-                self.assertIn(f'default_model_filename: "{engine}"', (self.model_dir / "config.pbtxt").read_text())
-                self.assertIn(engine, self.logger.info.call_args.args[0])
-        problems = flavors.differences(self.aip, flavors.load(self.aip, "yolov7"))
-        self.assertEqual([p for p in problems if p.startswith(("configs/", "models/"))], [])
-
-    def test_the_default_flavor_leaves_the_package_as_shipped(self):
-        before = self.selected()
-        self.callback(model_flavor=flavors.default_flavor_id(self.aip)).initialize()
-        self.assertEqual(self.selected(), before)
+    def test_initialize_selects_the_requested_flavor_and_logs_the_engine(self):
+        callback = self.callback(model_flavor="yolov10")
+        callback.initialize()
+        configs = self.aip / "configs"
+        self.assertEqual(self.selected(), (
+            (configs / flavors.INFER_VARIANT.format(id="yolov10")).read_bytes(),
+            (configs / flavors.TRITON_VARIANT.format(id="yolov10")).read_bytes()))
+        engine = flavors.load(self.aip, "yolov10")["engine"]
+        self.logger.info.assert_called_with(f"model_flavor=yolov10: running engine {engine}")
+        self.assertTrue(callback.data_parser_config["obj_meta_list"])
 
     def test_without_the_option_nothing_is_touched(self):
         before = self.selected()
-        for callback in (self.callback(), self.module.UserCustomCallback()):
+        for callback in (self.callback(), self.callback(model_flavor=None),
+                         self.module.UserCustomCallback()):
             callback.initialize()
             self.assertEqual(self.selected(), before)
         self.assertTrue(callback.data_parser_config["obj_meta_list"])
 
-    def test_a_failed_selection_raises_and_leaves_the_package_as_shipped(self):
+    def test_selection_errors_propagate_without_logging_success(self):
         before = self.selected()
-        (self.model_dir / "1" / flavors.load(self.aip, "yolov10")["engine"]).write_text("")
-        (self.aip / "configs" / flavors.TRITON_VARIANT.format(id="yolov7")).unlink()
-        broken = (self.aip / "configs" / flavors.TRITON_VARIANT.format(id="yolo26"))
-        broken.write_text(broken.read_text().replace("default_model_filename", "other"))
-        for flavor, message in (("yolov10", "missing or empty"), ("yolov7", "not packaged"),
-                                ("yolo26", "does not name an engine"), ("yolov99", "not packaged"),
-                                ("../yolov7", "invalid"), ("", "invalid"), (7, "invalid")):
-            with self.subTest(flavor=flavor), self.assertRaisesRegex(Exception, message):
-                self.callback(model_flavor=flavor).initialize()
-            self.assertEqual(self.selected(), before)
-
-    def test_a_renamed_copy_of_the_package_is_found_through_its_manifest(self):
-        manifest = self.aip / "manifest.json"
-        data = json.loads(manifest.read_text())
-        renamed = self.aip / "models" / "AIPV1EMI9999_Yolo_Detector"
-        self.model_dir.rename(renamed)
-        data["primary_processor"]["name"] = renamed.name
-        manifest.write_text(json.dumps(data))
-        self.callback(model_flavor="yolov7").initialize()
-        engine = flavors.load(self.aip, "yolov7")["engine"]
-        self.assertIn(f'default_model_filename: "{engine}"', (renamed / "config.pbtxt").read_text())
-
-    def test_an_unusable_manifest_name_raises(self):
-        manifest = self.aip / "manifest.json"
-        before = self.selected()
-        for name in ("../models", "", None, "a/b"):
-            data = json.loads(manifest.read_text())
-            data["primary_processor"]["name"] = name
-            manifest.write_text(json.dumps(data))
-            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "primary_processor name"):
-                self.callback(model_flavor="yolov7").initialize()
-            self.assertEqual(self.selected(), before)
+        (self.model_dir / "1" / flavors.load(self.aip, "yolov10")["engine"]).unlink()
+        callback = self.callback(model_flavor="yolov10")
+        with self.assertRaisesRegex(FileNotFoundError, "missing or empty"):
+            callback.initialize()
+        self.assertEqual(self.selected(), before)
+        self.assertFalse(any("running engine" in call.args[0]
+                             for call in self.logger.info.call_args_list))
+        self.assertFalse(hasattr(callback, "data_parser_config"))
 
     def test_selection_needs_the_private_copy_of_the_package(self):
         callback = self.callback(model_flavor="yolov7")
         callback.local_aip_dir_path = None
         with self.assertRaisesRegex(RuntimeError, "private AI Processor copy"):
             callback.initialize()
-
-    def test_a_linked_file_is_replaced_and_the_shared_original_is_not_written(self):
-        shared = self.aip / "shared.txt"
-        shared.write_text("shared")
-        target = self.model_dir / "config.pbtxt"
-        target.unlink()
-        target.symlink_to(shared)
-        self.callback(model_flavor="yolov7").initialize()
-        self.assertFalse(target.is_symlink())
-        self.assertEqual(shared.read_text(), "shared")
-        self.assertEqual(sorted(p.name for p in self.model_dir.glob(".flavor-*")), [])
 
 
 if __name__ == "__main__":
