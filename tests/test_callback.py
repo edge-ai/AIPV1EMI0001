@@ -354,7 +354,7 @@ class ModelFlavorSelectionTests(unittest.TestCase):
 
     def test_the_callback_knows_the_layout_written_by_the_tooling(self):
         self.assertEqual(self.module.MODEL_FLAVOR_OPTION, flavors.OPTION)
-        self.assertEqual(self.module.MODEL_DIR, flavors.MODEL_DIR)
+        self.assertEqual(self.module.model_dir_of(str(self.aip)), str(self.model_dir))
         self.assertEqual(self.module.SELECTED_INFER_CONFIG, flavors.DEFAULT_INFER_CONFIG)
         self.assertEqual(self.module.INFER_VARIANT, flavors.INFER_VARIANT)
         self.assertEqual(self.module.TRITON_VARIANT, flavors.TRITON_VARIANT)
@@ -398,6 +398,28 @@ class ModelFlavorSelectionTests(unittest.TestCase):
                                 ("../yolov7", "invalid"), ("", "invalid"), (7, "invalid")):
             with self.subTest(flavor=flavor), self.assertRaisesRegex(Exception, message):
                 self.callback(model_flavor=flavor).initialize()
+            self.assertEqual(self.selected(), before)
+
+    def test_a_renamed_copy_of_the_package_is_found_through_its_manifest(self):
+        manifest = self.aip / "manifest.json"
+        data = json.loads(manifest.read_text())
+        renamed = self.aip / "models" / "AIPV1EMI9999_Yolo_Detector"
+        self.model_dir.rename(renamed)
+        data["primary_processor"]["name"] = renamed.name
+        manifest.write_text(json.dumps(data))
+        self.callback(model_flavor="yolov7").initialize()
+        engine = flavors.load(self.aip, "yolov7")["engine"]
+        self.assertIn(f'default_model_filename: "{engine}"', (renamed / "config.pbtxt").read_text())
+
+    def test_an_unusable_manifest_name_raises(self):
+        manifest = self.aip / "manifest.json"
+        before = self.selected()
+        for name in ("../models", "", None, "a/b"):
+            data = json.loads(manifest.read_text())
+            data["primary_processor"]["name"] = name
+            manifest.write_text(json.dumps(data))
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "primary_processor name"):
+                self.callback(model_flavor="yolov7").initialize()
             self.assertEqual(self.selected(), before)
 
     def test_selection_needs_the_private_copy_of_the_package(self):

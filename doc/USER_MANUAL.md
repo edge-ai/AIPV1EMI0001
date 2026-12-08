@@ -53,8 +53,8 @@ pipeline is started again.
 the [callback](../callback.py) before it reads the DeepStream and Triton configurations.
 `initialize()` copies the chosen flavor's `configs/config_infer_primary_detector_<id>.txt`
 and `configs/triton_<id>.pbtxt` over `configs/config_infer_primary_detector.txt` and
-`models/AIPV1EMI0001_Yolo_Detector/config.pbtxt` in that copy. The package's own files stay
-as shipped, and they already describe the default flavor.
+`config.pbtxt` of the model directory named in the manifest (`models/AIPV1EMI0001_Yolo_Detector`)
+in that copy. The package's own files stay as shipped, and they already describe the default flavor.
 
 **When a flavor cannot be selected.** An unknown value is rejected by the option's
 allowed values. If the value is valid but the flavor is not packaged, or its engine is

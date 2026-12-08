@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import shutil
@@ -19,7 +20,6 @@ PVA_TRACKER_QUALIFIED = False
 
 # Layout written by tools/flavors.py (tests/test_callback.py keeps both in step)
 MODEL_FLAVOR_OPTION = "model_flavor"
-MODEL_DIR = "models/AIPV1EMI0001_Yolo_Detector"
 SELECTED_INFER_CONFIG = "config_infer_primary_detector.txt"
 INFER_VARIANT = "config_infer_primary_detector_{id}.txt"
 TRITON_VARIANT = "triton_{id}.pbtxt"
@@ -42,6 +42,15 @@ def replace_file(source: str, target: str) -> None:
         raise
 
 
+def model_dir_of(aip_dir: str) -> str:
+    """The primary model's directory, named by the manifest like MS3 does, so a renamed copy of the package works."""
+    with open(os.path.join(aip_dir, "manifest.json"), encoding="utf-8") as stream:
+        name = json.load(stream)["primary_processor"]["name"]
+    if not isinstance(name, str) or not name or name != os.path.basename(name):
+        raise ValueError(f"invalid primary_processor name in manifest.json: {name!r}")
+    return os.path.join(aip_dir, "models", name)
+
+
 def select_model_flavor(aip_dir: str, flavor: str) -> str:
     """Make the pipeline's private copy of the AI Processor run the given flavor.
 
@@ -52,7 +61,7 @@ def select_model_flavor(aip_dir: str, flavor: str) -> str:
     if not isinstance(flavor, str) or not FLAVOR_ID.fullmatch(flavor):
         raise ValueError(f"invalid {MODEL_FLAVOR_OPTION} option: {flavor!r}")
     configs = os.path.join(aip_dir, "configs")
-    model_dir = os.path.join(aip_dir, MODEL_DIR)
+    model_dir = model_dir_of(aip_dir)
     infer = os.path.join(configs, INFER_VARIANT.format(id=flavor))
     triton = os.path.join(configs, TRITON_VARIANT.format(id=flavor))
     for path in (infer, triton):
