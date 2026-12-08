@@ -61,26 +61,29 @@ jobs:
 
       # TensorRT engines are tied to the JetPack and TensorRT version, so they are built on a
       # Jetson with bin/build.sh (see the notebooks) and published once. The download location and
-      # checksum of the active flavor live in flavors/<id>/flavor.json (engine_asset).
-      - name: Download the TensorRT engine of the active flavor
+      # checksum of every flavor live in flavors/<id>/flavor.json (engine_asset). The package carries
+      # all of them: the model_flavor option picks one when a pipeline starts.
+      - name: Download the TensorRT engine of every flavor
         run: |
-          # The inference config and config.pbtxt are not tracked: generate them from the recipe,
-          # then make sure the committed manifest, store metadata and weights license already matched it.
-          FLAVOR=$(python3 tools/flavors.py active)
-          python3 tools/flavors.py use "$FLAVOR"
+          # The inference configs and config.pbtxt are not tracked: generate them from the recipes,
+          # then make sure the committed options, manifest, store metadata and weights license already matched them.
+          DEFAULT_FLAVOR=$(python3 tools/flavors.py active)
+          python3 tools/flavors.py use "$DEFAULT_FLAVOR"
           python3 tools/flavors.py check
-          git diff --exit-code -- manifest.json store.json LICENSE.weights
-          ENGINE=$(python3 tools/flavors.py get "$FLAVOR" engine)
-          URL=$(python3 tools/flavors.py get "$FLAVOR" engine_asset.url)
-          SHA256=$(python3 tools/flavors.py get "$FLAVOR" engine_asset.sha256)
-          if [ "$URL" = "null" ] || [ "$SHA256" = "null" ]; then
-            echo "::error::flavors/$FLAVOR/flavor.json has no engine_asset. Build $ENGINE on a Jetson (bin/build.sh $FLAVOR), publish it, then set engine_asset.url and engine_asset.sha256."
-            exit 1
-          fi
+          git diff --exit-code -- options.json manifest.json store.json LICENSE.weights
           MODEL_DIR="models/AIPV1EMI0001_Yolo_Detector"
           mkdir -p "$MODEL_DIR/1"
-          curl -fL "$URL" -o "$MODEL_DIR/1/$ENGINE"
-          echo "$SHA256  $MODEL_DIR/1/$ENGINE" | sha256sum -c -
+          for FLAVOR in $(python3 tools/flavors.py ids); do
+            ENGINE=$(python3 tools/flavors.py get "$FLAVOR" engine)
+            URL=$(python3 tools/flavors.py get "$FLAVOR" engine_asset.url)
+            SHA256=$(python3 tools/flavors.py get "$FLAVOR" engine_asset.sha256)
+            if [ "$URL" = "null" ] || [ "$SHA256" = "null" ]; then
+              echo "::error::flavors/$FLAVOR/flavor.json has no engine_asset. Build $ENGINE on a Jetson (bin/build.sh $FLAVOR), publish it, then set engine_asset.url and engine_asset.sha256."
+              exit 1
+            fi
+            curl -fL "$URL" -o "$MODEL_DIR/1/$ENGINE"
+            echo "$SHA256  $MODEL_DIR/1/$ENGINE" | sha256sum -c -
+          done
 
       - name: Build ARM64 custom parser
         run: |
@@ -115,15 +118,14 @@ jobs:
           set -e
           rm -rf dist
           mkdir -p dist/configs dist/models dist/resources
-          cp ./*.md LICENSE callback.py manifest.json dist/
+          cp ./*.md LICENSE callback.py manifest.json options.json dist/
           cp resources/logo.png dist/resources/
-          if [ -f options.json ]; then cp options.json dist/; fi
-          # Keep only the configs referenced by manifest.json config_plan entries
-          # (fails below in validation if one is missing)
+          # EAIS copies the whole configs folder: it holds every flavor's configuration pair
+          # next to the default copy. Every config_plan entry must exist (fails below otherwise).
           for cfg in $(jq -r '.. | objects | .config_plan? // empty' manifest.json); do
             [ -f "configs/$cfg" ] || { echo "::error::missing config: $cfg"; exit 1; }
-            cp "configs/$cfg" dist/configs/
           done
+          cp -R configs/. dist/configs/
           # Match EAIS's model-root whitelist; version 1 is copied unfiltered.
           MODEL_DIR="models/AIPV1EMI0001_Yolo_Detector"
           mkdir -p "dist/$MODEL_DIR"
@@ -144,12 +146,16 @@ jobs:
       - name: Validate distribution contents
         run: |
           set -e
-          FLAVOR=$(python3 tools/flavors.py active)
-          ENGINE="dist/models/AIPV1EMI0001_Yolo_Detector/1/$(python3 tools/flavors.py get "$FLAVOR" engine)"
-          INFER_CONFIG="dist/configs/$(python3 tools/flavors.py get "$FLAVOR" infer_config)"
-          PARSER="dist/models/AIPV1EMI0001_Yolo_Detector/libnvds_infercustomparser.so"
-          for f in "$ENGINE" "$PARSER" dist/manifest.json dist/callback.py dist/LICENSE dist/LICENSE.weights \
-            "$INFER_CONFIG" \
+          MODEL="dist/models/AIPV1EMI0001_Yolo_Detector"
+          FLAVOR_FILES=""
+          for FLAVOR in $(python3 tools/flavors.py ids); do
+            FLAVOR_FILES="$FLAVOR_FILES $MODEL/1/$(python3 tools/flavors.py get "$FLAVOR" engine)"
+            FLAVOR_FILES="$FLAVOR_FILES dist/configs/$(python3 tools/flavors.py get "$FLAVOR" infer_config)"
+            FLAVOR_FILES="$FLAVOR_FILES dist/configs/triton_$FLAVOR.pbtxt"
+          done
+          PARSER="$MODEL/libnvds_infercustomparser.so"
+          for f in $FLAVOR_FILES "$PARSER" "$MODEL/config.pbtxt" dist/configs/config_infer_primary_detector.txt \
+            dist/manifest.json dist/options.json dist/callback.py dist/LICENSE dist/LICENSE.weights \
             dist/configs/config_tracker_NvDCF_perf.yml \
             dist/logic/flows.json dist/logic/package.json \
             dist/dashboard/package.json \

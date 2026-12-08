@@ -2,7 +2,7 @@
 
 Learn how to build and deploy an **AI Processor (AIP)** on the [EdgeAI Station](https://edgematrix.com). This training uses `AIPV1EMI0001`, a working object-detection application, to demonstrate model integration, business logic and a dashboard. You choose the YOLO model that fits your application and licensing requirements.
 
-**AIP source version: 7.1.1** ([manifest](manifest.json), [changelog](CHANGELOG.md)). Use the notebooks in this checkout for the tutorials. For installable packages, see [published releases](https://github.com/edge-ai/AIPV1EMI0001/releases).
+**AIP source version: 7.2.0** ([manifest](manifest.json), [changelog](CHANGELOG.md)). Use the notebooks in this checkout for the tutorials. For installable packages, see [published releases](https://github.com/edge-ai/AIPV1EMI0001/releases).
 
 ![YOLO object detection for traffic and industrial environments](doc/assets/hero.jpg)
 
@@ -20,7 +20,7 @@ The station provides the video-pipeline runtime. An AIP supplies the models, con
 
 ## What this training covers
 
-The example detects and tracks **cars, people and trucks** in camera feeds or video files using **one primary YOLO detector**. NVIDIA DeepStream decodes the video, runs the selected TensorRT engine through Triton, and tracks detections. The shared [callback](callback.py) reports object counts and configured region-of-interest and line-crossing analytics.
+The example detects and tracks **cars, people and trucks** in camera feeds or video files using **one primary YOLO detector per pipeline**. NVIDIA DeepStream decodes the video, runs the TensorRT engine of the selected model through Triton, and tracks detections. The shared [callback](callback.py) reports object counts and configured region-of-interest and line-crossing analytics.
 
 The build notebooks focus on exporting official pretrained weights to ONNX, building a TensorRT engine, configuring inference and its parser, then packaging and testing the AIP. The comparison notebook shows how to assess accuracy, inference time and camera capacity. The [tracking lesson](notebooks/05-tracking.ipynb) explains DeepStream's trackers, this AIP's NvDCF settings and when the EX5's Programmable Vision Accelerator (PVA) helps. No model training is required.
 
@@ -32,7 +32,7 @@ The supported build recipes are [YOLOv7-tiny](notebooks/01-build-yolov7.ipynb), 
 
 **Review the selected model's license before building or deploying it.** Model code and pretrained weights have licensing terms separate from this repository's application code. Check that those terms match your intended use and distribution requirements; see [Licenses](#licenses).
 
-**This example builds one AIP with one primary detector.** The folders under [`flavors/`](flavors/) are build recipes, not separate AIPs. Changing the flavor replaces the detector without changing the `AIPV1EMI0001` ID, business logic or dashboard. The build copies the selected model's settings into `configs/` and `models/`, where the station expects them. See [model selection and package details](doc/USER_MANUAL.md#where-model-settings-live).
+**This example builds one AIP that carries all three detectors.** The folders under [`flavors/`](flavors/) are build recipes, not separate AIPs. A full build (`bin/build.sh all`) packages every engine, and each pipeline picks one with the `model_flavor` AI Processor option (`yolo26` by default, or `yolov10` or `yolov7`), so you can compare models on the same `AIPV1EMI0001` ID, business logic and dashboard. A build notebook builds only its own engine; that archive can run just that flavor. The build copies the default model's settings into `configs/` and `models/`, where the station expects them. See [model selection and package details](doc/USER_MANUAL.md#where-model-settings-live).
 
 ## Get started
 
@@ -84,9 +84,9 @@ The [comparison notebook](notebooks/04-compare-models.ipynb) explains these resu
 
 ## Prebuilt TensorRT engines
 
-Three SHA-256-verified **v7.0.0** engines are available from the [Hugging Face model repository](https://huggingface.co/Edgematrix-JP/AIPV1EMI0001/tree/ae3bd8c672013b3bb04a9af262130dcbaa41a109/orin-nx-16gb-jp6.0). These exact binaries were used in the EX5 camera-capacity tests. They target a Jetson Orin NX 16 GB with JetPack 6.0 / TensorRT 8.6; rebuild for a different GPU or TensorRT version.
+Three SHA-256-verified TensorRT FP16 engines are available from the [Hugging Face model repository](https://huggingface.co/Edgematrix-JP/AIPV1EMI0001/tree/ae3bd8c672013b3bb04a9af262130dcbaa41a109/orin-nx-16gb-jp6.0). These exact binaries were used in the EX5 camera-capacity tests.
 
-The current AIP uses these same engine assets; their pinned URLs and checksums are unchanged.
+An engine depends on the station software, not on the AIP version. These engines were built for **EdgeAI Station Update Pack 8**: Jetson Orin NX 16 GB, JetPack 6.0 / L4T R36.3.0, CUDA 12.2, TensorRT 8.6.2.3 and DeepStream 7.0. Every AIP release built for that environment uses the same files, so a download made for one AIP version also works with another. Rebuild the engines for a different GPU, JetPack or TensorRT version.
 
 | Model | Download | SHA-256 |
 |---|---|---|
@@ -98,4 +98,4 @@ The [user manual](doc/USER_MANUAL.md#tensorrt-engine-files) covers engine compat
 
 ## Licenses
 
-The [source code](LICENSE) is Apache-2.0, with NVIDIA components retaining their MIT notices. The model weights have separate terms: [GPL-3.0](licenses/GPL-3.0.txt) for YOLOv7-tiny; [AGPL-3.0](licenses/AGPL-3.0.txt) for YOLOv10n and YOLO26n. The application-code license does not replace the selected model's terms. Review the upstream model licenses and any applicable license agreements for your deployment. See [project and model credits](doc/README.md#credits).
+The [source code](LICENSE) is Apache-2.0, with NVIDIA components retaining their MIT notices. The model weights have separate terms: [GPL-3.0](licenses/GPL-3.0.txt) for YOLOv7-tiny; [AGPL-3.0](licenses/AGPL-3.0.txt) for YOLOv10n and YOLO26n. A package that carries several engines is subject to the terms of each of them. The application-code license does not replace the selected model's terms. Review the upstream model licenses and any applicable license agreements for your deployment. See [project and model credits](doc/README.md#credits).

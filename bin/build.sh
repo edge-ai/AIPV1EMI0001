@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# build.sh — build the two runtime artifacts of this AI Processor for one YOLO flavor:
+# build.sh — build the two runtime artifacts of this AI Processor for its YOLO flavors:
 #
 #   1. libnvds_infercustomparser.so
 #      Custom DeepStream bounding-box parser. It reads the detector output of every flavor
@@ -12,11 +12,13 @@
 #   2. models/AIPV1EMI0001_Yolo_Detector/1/<engine>
 #      TensorRT FP16 engine built by trtexec from the flavor's ONNX model, which
 #      tools/export_model.py writes to tmp/export/<flavor>/. The engine is kept in
-#      tmp/engines/<flavor>/ and the one for the selected flavor is copied to models/.
+#      tmp/engines/<flavor>/ and copied to models/, next to the engines of the other flavors:
+#      the package carries one engine per flavor and callback.py loads the one a pipeline asks for.
 #
 # Usage (from anywhere):
-#   bin/build.sh                    # active flavor, see: python3 tools/flavors.py list
-#   bin/build.sh yolov10            # select the flavor first, then build it
+#   bin/build.sh                    # engine of the default flavor, see: python3 tools/flavors.py list
+#   bin/build.sh yolov10            # make yolov10 the default flavor, then build its engine
+#   bin/build.sh all                # build the engine of every flavor (the default flavor stays)
 #   TRTEXEC_BIN=/path/to/trtexec bin/build.sh   # override the trtexec location
 #   SKIP_ENGINE=1 bin/build.sh      # parser only (prebuilt engine already in models/.../1/)
 #
@@ -42,11 +44,21 @@ WORKSPACE_MIB="${WORKSPACE_MIB:-1024}"
 TRTEXEC_BIN="${TRTEXEC_BIN:-/usr/src/tensorrt/bin/trtexec}"
 SKIP_ENGINE="${SKIP_ENGINE:-0}"
 
-FLAVOR="${1:-$(python3 ../tools/flavors.py active)}"
-python3 ../tools/flavors.py use "${FLAVOR}" || exit 1
-EngineFile=$(python3 ../tools/flavors.py get "${FLAVOR}" engine)
-OnnxModel="../tmp/export/${FLAVOR}/$(python3 ../tools/flavors.py get "${FLAVOR}" onnx)"
-EngineDir="../tmp/engines/${FLAVOR}"
+REQUEST="${1:-$(python3 ../tools/flavors.py active)}"
+if [ "${REQUEST}" = "all" ]; then
+    python3 ../tools/flavors.py use "$(python3 ../tools/flavors.py active)" || exit 1
+    FLAVORS=$(python3 ../tools/flavors.py ids)
+else
+    python3 ../tools/flavors.py use "${REQUEST}" || exit 1
+    FLAVORS="${REQUEST}"
+fi
+
+function selectFlavor {
+    FLAVOR="$1"
+    EngineFile=$(python3 ../tools/flavors.py get "${FLAVOR}" engine)
+    OnnxModel="../tmp/export/${FLAVOR}/$(python3 ../tools/flavors.py get "${FLAVOR}" onnx)"
+    EngineDir="../tmp/engines/${FLAVOR}"
+}
 
 if [ "${SKIP_ENGINE}" != "1" ] && [ ! -f "${TRTEXEC_BIN}" ]; then
     echo "ERROR: trtexec binary not found at ${TRTEXEC_BIN}. Set TRTEXEC_BIN." >&2
@@ -95,23 +107,35 @@ function buildEngineFromOnnx {
 
 function installEngine {
     mkdir -p "${MODEL_DIR}/1"
-    # The package must carry the engine of one flavor only.
-    find "${MODEL_DIR}/1" -maxdepth 1 -name '*.engine' ! -name "${EngineFile}" -delete
     cp "${EngineDir}/${EngineFile}" "${MODEL_DIR}/1/${EngineFile}"
 }
 
-echo "Flavor: ${FLAVOR}"
+function removeUnknownEngines {
+    # The package carries the engine of every flavor and nothing else.
+    local known engine
+    known=$(for id in $(python3 ../tools/flavors.py ids); do python3 ../tools/flavors.py get "${id}" engine; done)
+    for engine in "${MODEL_DIR}/1/"*.engine; do
+        [ -e "${engine}" ] || continue
+        grep -qxF "$(basename "${engine}")" <<<"${known}" || rm -f "${engine}"
+    done
+}
+
+echo "Flavors: $(echo ${FLAVORS})"
 echo "Building the custom nvdsinfer_customparser plugin file .."
 buildCustomPlugin || exit 1
 echo "nvdsinfer_customparser.so lib built successfully"
 
 if [ "${SKIP_ENGINE}" = "1" ]; then
-    echo "SKIP_ENGINE=1: keeping the existing TensorRT engine in models/${MODEL_PREFIX}_Yolo_Detector/1/"
+    echo "SKIP_ENGINE=1: keeping the existing TensorRT engines in models/${MODEL_PREFIX}_Yolo_Detector/1/"
 else
-    echo "Creating optimized TRT engine file .."
-    buildEngineFromOnnx || exit 1
-    installEngine || exit 1
-    echo "${EngineFile} installed in models/${MODEL_PREFIX}_Yolo_Detector/1/"
+    for id in ${FLAVORS}; do
+        selectFlavor "${id}"
+        echo "Creating optimized TRT engine file for ${FLAVOR} .."
+        buildEngineFromOnnx || exit 1
+        installEngine || exit 1
+        echo "${EngineFile} installed in models/${MODEL_PREFIX}_Yolo_Detector/1/"
+    done
+    removeUnknownEngines
 fi
 
 echo "Generation of the optimized AiProcessor files is finished with success."

@@ -88,14 +88,21 @@ def validate_configs(flavor):
     from eais_tools.services.configs_service import validate_model_config
     from eais_tools.triton_config_validator import validate_specified_triton_config
 
+    root = Path.cwd()
+    assert flavors.check(root) == flavor["id"], f"run tools/flavors.py use {flavor['id']}"
     manifest = json.loads(Path("manifest.json").read_text())
     detector, tracker = manifest["primary_processor"], manifest["tracker_engine"]
-    assert detector["config_plan"] == flavor["infer_config"], "run tools/flavors.py use for this flavor"
     pbtxt = str(Path("models", detector["name"], "config.pbtxt").resolve())
     triton = validate_specified_triton_config(pbtxt)
     assert triton.result and validate_model_config(detector["name"], pbtxt), triton.error_message
     ds = validate_ds_config(str(Path("configs", detector["config_plan"]).resolve()))
     assert ds.success, ds.message
+    # The package also carries the configuration pair of every flavor the model_flavor option can select.
+    for flavor_id in flavors.flavor_ids(root):
+        variant = validate_specified_triton_config(str(Path("configs", flavors.TRITON_VARIANT.format(id=flavor_id)).resolve()))
+        assert variant.result, f"{flavor_id}: {variant.error_message}"
+        ds = validate_ds_config(str(Path("configs", flavors.INFER_VARIANT.format(id=flavor_id)).resolve()))
+        assert ds.success, f"{flavor_id}: {ds.message}"
     nvdcf = yaml.safe_load(Path("configs", tracker["config_plan"]).read_text().removeprefix("%YAML:1.0"))
     assert {"BaseConfig", "TargetManagement", "StateEstimator", "VisualTracker"} <= nvdcf.keys()
     assert Path(tracker["lib_path"]).is_file(), tracker["lib_path"]

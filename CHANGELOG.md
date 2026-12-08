@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## v7.2.0 - 2026-12-08
 
+- feat: Ship the YOLO26n, YOLOv10n and YOLOv7-tiny engines in one package and choose the detector per pipeline with the new `model_flavor` AI Processor option (`yolo26` by default). `callback.initialize()` points the pipeline's private copy of the AI Processor at the chosen flavor's DeepStream and Triton configuration before the pipeline starts, so a change applies after the pipeline is stopped and started again and each pipeline loads only its own engine. MS3 rejects an unknown value when the option is changed on an existing pipeline and falls back to `yolo26` for one in a creation or import payload; an unpackaged flavor or a missing engine disables the callback and reports the error instead of silently running another model
+- feat: The manifest name is now "YOLO detector", and its licence covers every packaged model: Apache-2.0 for the code, plus AGPL-3.0 and GPL-3.0 for the weights
+- chore: `bin/build.sh` adds the engine of the requested flavor and keeps the others; `bin/build.sh all` builds every engine. `tools/flavors.py use <id>` now sets only the default flavor, and the release workflow downloads, verifies and packages the engine of every flavor
+- docs: Explain the flavor option, its failure behavior and the single-flavor tutorials in the README, user manual and build notebooks
+- docs: Identify the prebuilt engines by the station environment they were built for (EdgeAI Station Update Pack 8: JetPack 6.0 / L4T R36.3.0, CUDA 12.2, TensorRT 8.6.2.3, DeepStream 7.0) instead of an AIP version, and state that an engine does not change with the AIP release
 - feat: Add a pipeline-local NvDCF backend selector and packaged PVA candidate config; keep CUDA as the default and fail closed to the CUDA baseline until runtime capability and hardware qualification are established. The selection and native PVA probe live in the reusable standard-library module `aip_utils/tracker_backend.py`, which `callback.py` imports
 - docs: Add the tracking lesson (`notebooks/05-tracking.ipynb`): DeepStream's IOU, NvSORT, NvDeepSORT and NvDCF trackers, this AIP's NvDCF settings against NVIDIA's presets, the GPU and PVA backends, and the EX3/EX5 differences
 - benchmark: Compare NvDCF on the GPU and on the PVA, NvSORT and IOU on one EX5 YOLO26n pipeline, with `tools/tracking.py` to repeat the measurements; publish the evidence and report under `doc/benchmarks/tracking/`
@@ -49,7 +54,7 @@
 - docs: Rewrite the README as a short introduction; move the build, measurement and accuracy steps into the notebooks
 - docs: Replace the YOLOv7 reference benchmark with one latency and one accuracy result per flavor in `doc/benchmarks/orin-nx-16gb-jp6.0/`, with a comparison table and chart
 - docs: Remeasure latency with the video pipeline stopped and rebuilt engines; record idle GPU baselines and alternating-engine checks, preserve the previous contention timings, and keep the earlier accuracy evaluation separate
-- docs: Publish SHA-256-verified v7.0.0 TensorRT FP16 engines for all three model flavors from the Orin NX capacity tests; pin each immutable Hugging Face URL and checksum for release packaging
+- docs: Publish SHA-256-verified TensorRT FP16 engines for all three model flavors from the Orin NX capacity tests; pin each immutable Hugging Face URL and checksum for release packaging
 - docs: Replace the single-model hero illustration with a multi-model AIP image
 - docs: Remove the conference-specific wording from the notebooks
 - ci: Download and verify the active flavor's prebuilt engine from `engine_asset` when packaging a release; the release stops until that engine is published

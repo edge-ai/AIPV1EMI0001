@@ -1,7 +1,7 @@
 {
     "unique_id": "AIPV1EMI0001",
-    "name": "YOLO26n",
-    "description": "General YOLO26n object detector (car, person, truck)",
+    "name": "YOLO detector",
+    "description": "General YOLO object detector (car, person, truck): YOLO26n, YOLOv10n, YOLOv7-tiny",
     "vendor": {
         "name": "Edgematrix",
         "website": "https://edgematrix.com"

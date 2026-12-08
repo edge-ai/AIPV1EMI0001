@@ -3,7 +3,8 @@
 YOLO object detector for the EdgeAI Station: real-time detection of
 **`car`**, **`person`** and **`truck`**, with ROI
 (region of interest) and LCC (line crossing counter) analytics. The package
-carries one detector, chosen at build time among YOLOv7-tiny, YOLOv10n and YOLO26n;
+carries all three detectors (YOLOv7-tiny, YOLOv10n and YOLO26n) and each pipeline runs one of them,
+chosen with the `model_flavor` option;
 the [model comparison](../notebooks/04-compare-models.ipynb) explains the differences.
 The manifest allows up to 8 inputs; [measured EX3/EX5 camera capacity](benchmarks/capacity/README.md)
 depends on the detector, frame rate and pipeline settings. A video-quality failure
@@ -33,13 +34,43 @@ build notebook in the repository checkout.
 
 ### Where model settings live
 
-The [v7.1.1 manifest](../manifest.json) selects **one AIP with YOLO26n**. To use another
-detector, follow its build notebook instead. All three builds use the same AIP
-ID: installing another flavor is a replacement, not a side-by-side
-installation. `options.json` exposes a `tracker_backend` setting that takes
-effect at the next pipeline start. It defaults to `cuda`; `auto` and `pva`
-currently keep CUDA selected until NvDCF PVA execution is qualified on the
-supported station runtime.
+The [v7.2.0 manifest](../manifest.json) describes **one AIP that carries all three
+detectors**. Each pipeline runs one of them, chosen with the `model_flavor` AI Processor
+option in [`options.json`](../options.json):
+
+| `model_flavor` | Detector | Engine |
+|---|---|---|
+| `yolo26` (default) | YOLO26n | `yolo26-fp16-1x8x8.engine` |
+| `yolov10` | YOLOv10n | `yolov10-fp16-1x8x8.engine` |
+| `yolov7` | YOLOv7-tiny | `yolov7-fp16-1x8x8.engine` |
+
+Set the option in the pipeline's AI Processor settings. Pipelines are independent, so
+two pipelines can run different detectors at the same time; each GPU engine is loaded
+only by the pipelines that select it. Changing the option takes effect when the
+pipeline is stopped and started again: a running pipeline keeps the detector it started with.
+
+**How it works.** MS3 gives every pipeline a private copy of the AI Processor and starts
+the [callback](../callback.py) before it reads the DeepStream and Triton configurations.
+`initialize()` copies the chosen flavor's `configs/config_infer_primary_detector_<id>.txt`
+and `configs/triton_<id>.pbtxt` over `configs/config_infer_primary_detector.txt` and
+`config.pbtxt` of the model directory named in the manifest (`models/AIPV1EMI0001_Yolo_Detector`)
+in that copy. The package's own files stay as shipped, and they already describe the default flavor.
+
+**When a flavor cannot be selected.** MS3 rejects an unknown value when the option is
+changed on an existing pipeline (HTTP 422, which the UI avoids by offering only the
+allowed values). A value in a pipeline's creation or import payload is not rejected:
+MS3 logs a warning and uses the default, `yolo26`. If the value is valid but the
+flavor is not packaged, or its engine is missing, the callback fails to start: MS3
+sets `callback:state` to `disabled` and reports the reason in `callback:probe:last_error`
+of the pipeline status, so the pipeline produces no callback data instead of data
+from a model nobody asked for. The video pipeline itself still starts and runs the
+default detector, so check the callback status before trusting a flavor
+change. Archives built from one build notebook carry only that notebook's engine; use
+`bin/build.sh all` (or the release archive) to run every flavor.
+
+`options.json` also exposes `tracker_backend`, described in the table below. It defaults
+to `cuda`; `auto` and `pva` currently keep CUDA selected until NvDCF PVA execution is
+qualified on the supported station runtime.
 
 | What you want to change | Where to change it |
 |---|---|
@@ -48,17 +79,19 @@ supported station runtime.
 | Tracker backend | Set `tracker_backend` in the packaged `options.json` to `cuda`, `auto` or `pva`; changes apply after restarting the pipeline. CUDA remains the safe fallback if PVA support, qualification or configuration checks fail. The PVA YAML is a candidate and has not been hardware-qualified. The [tracking lesson](../notebooks/05-tracking.ipynb) explains the backends and their measured costs. |
 | Tracker backend selection in another AIP | Copy [`aip_utils/`](../aip_utils/) next to that AIP's `callback.py`, list both files in its `.include`, and follow the steps in [`tracker_backend.py`](../aip_utils/tracker_backend.py). Import the module at the top of `callback.py`: the AIP folder is importable only while the callback loads, and a missing file stops the callback from loading. Avoid generic package names such as `common`, which the station runtime already uses for `common.logmanager`. |
 
-For example, in a **development checkout**, `python3 tools/flavors.py use yolov10` copies the YOLOv10n
-inference settings into the top-level `configs/` and `models/` folders, where the
-station expects them, and updates the manifest, store metadata and weights
-license. [`bin/build.sh`](../bin/build.sh) does this before every build. The
-copied `config_infer_primary_detector_<id>.txt` and `config.pbtxt` are
-git-ignored, so a fresh clone has only the shared tracker config and class list
-there until you select or build a model. Don't edit the copies by hand: the next
-selection overwrites them. By default the
+For example, in a **development checkout**, `python3 tools/flavors.py use yolov10` makes
+YOLOv10n the **default flavor**: it copies that flavor's inference settings into
+`configs/config_infer_primary_detector.txt` and `models/.../config.pbtxt`, writes the
+per-flavor `config_infer_primary_detector_<id>.txt` and `triton_<id>.pbtxt` copies for
+every flavor, and updates the default in `options.json`, the manifest, store metadata and
+weights license. [`bin/build.sh`](../bin/build.sh) does this before every build:
+`bin/build.sh <id>` adds that flavor's engine, `bin/build.sh all` builds every engine, and
+engines already present are kept. These generated copies are git-ignored, so a fresh
+clone has only the shared tracker config and class list there until you select or build a
+model. Don't edit the copies by hand: the next selection overwrites them. By default the
 DeepStream configs set a confidence threshold of 0.35 and NMS IoU of 0.65.
-`python3 tools/flavors.py list` shows the selection (`*`), and
-`python3 tools/flavors.py check` checks that the files match the recipe.
+`python3 tools/flavors.py list` shows the default (`*`), and
+`python3 tools/flavors.py check` checks that the files match the recipes.
 Selection alone does not build an engine or install a package. The
 [YOLOv10n notebook](../notebooks/02-build-yolov10.ipynb) builds the engine,
 exports the package and shows how to verify the registered detector.
@@ -201,7 +234,7 @@ pipeline health separately.
 
 ## Model
 
-The package carries one detector. Every flavor is the publisher's official
+The package carries all three detectors. Every flavor is the publisher's official
 COCO-pretrained model at 640×640, exposed as three classes: COCO `car` → `car`,
 `person` → `person`, `truck` → `truck`. The other 77 COCO classes are discarded by the
 parser, so the model is a general detector for these three classes rather than a model
@@ -220,9 +253,9 @@ trained for one scene.
 
 ### TensorRT engine files
 
-The [Hugging Face model repository](https://huggingface.co/Edgematrix-JP/AIPV1EMI0001/tree/ae3bd8c672013b3bb04a9af262130dcbaa41a109/orin-nx-16gb-jp6.0) provides the three **v7.0.0** TensorRT engines tested on the station. Each download is pinned to an immutable Hub commit and its checksum is recorded in the corresponding flavor configuration. EAIS Tools packages the selected `.engine` from `models/AIPV1EMI0001_Yolo_Detector/1/`.
+The [Hugging Face model repository](https://huggingface.co/Edgematrix-JP/AIPV1EMI0001/tree/ae3bd8c672013b3bb04a9af262130dcbaa41a109/orin-nx-16gb-jp6.0) provides the three TensorRT engines tested on the station. Each download is pinned to an immutable Hub commit and its checksum is recorded in the corresponding flavor configuration. EAIS Tools packages every `.engine` from `models/AIPV1EMI0001_Yolo_Detector/1/`.
 
-The current AIP uses these same engine assets; their pinned URLs and checksums are unchanged.
+An engine depends on the station software, not on the AIP version. These engines are for **EdgeAI Station Update Pack 8** (JetPack 6.0 / L4T R36.3.0). Every AIP release built for that environment uses the same files, so you can keep a copy you downloaded earlier when you update the AIP, or use a download made for another AIP version.
 
 | Flavor | Deployment engine filename | SHA-256 |
 |---|---|---|
@@ -230,6 +263,6 @@ The current AIP uses these same engine assets; their pinned URLs and checksums a
 | `yolov10` | [`yolov10-fp16-1x8x8.engine`](https://huggingface.co/Edgematrix-JP/AIPV1EMI0001/resolve/ae3bd8c672013b3bb04a9af262130dcbaa41a109/orin-nx-16gb-jp6.0/yolov10-fp16-1x8x8.engine) | `8add86b6a31ec672381cf5b23d56f62c8cfcb0f30812d1591d039cc67300c85f` |
 | `yolov7` | [`yolov7-fp16-1x8x8.engine`](https://huggingface.co/Edgematrix-JP/AIPV1EMI0001/resolve/ae3bd8c672013b3bb04a9af262130dcbaa41a109/orin-nx-16gb-jp6.0/yolov7-fp16-1x8x8.engine) | `c9da0f95ec3f10cc2d5cd213dbfc364a932478a4e884b1d873cf69919842fa5c` |
 
-Built for Jetson Orin NX 16 GB, JetPack 6.0 / L4T R36.3, CUDA 12.2, TensorRT 8.6.2.3 and DeepStream 7.0. Input is 640×640; batch profile is 1 / 8 / 8; FP16 is enabled, not forced on every layer. The compact anchor-based model’s engine includes EfficientNMS; the other two use NMS-free output heads. Engines are hardware- and runtime-specific; rebuild for a different target.
+Built for Jetson Orin NX 16 GB, JetPack 6.0 / L4T R36.3.0, CUDA 12.2, TensorRT 8.6.2.3 and DeepStream 7.0. Input is 640×640; batch profile is 1 / 8 / 8; FP16 is enabled, not forced on every layer. The compact anchor-based model’s engine includes EfficientNMS; the other two use NMS-free output heads. Engines are hardware- and runtime-specific; rebuild for a different target.
 
-For local builds, each model notebook still explains how to export the official COCO weights and compile an engine with `bin/build.sh`. The GitHub release workflow downloads and verifies the selected flavor’s pinned engine asset; the accuracy benchmark’s raw FP16 engines are not deployment replacements.
+For local builds, each model notebook still explains how to export the official COCO weights and compile an engine with `bin/build.sh`. The GitHub release workflow downloads and verifies each flavor’s pinned engine asset and packages all of them; the accuracy benchmark’s raw FP16 engines are not deployment replacements.

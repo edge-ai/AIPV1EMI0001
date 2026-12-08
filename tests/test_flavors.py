@@ -15,7 +15,7 @@ import export_model  # noqa: E402
 import flavors  # noqa: E402
 import measure  # noqa: E402
 
-COPIED = ("manifest.json", "store.json", "LICENSE.weights")
+COPIED = ("options.json", "manifest.json", "store.json", "LICENSE.weights")
 
 
 def copy_repository(destination):
@@ -82,7 +82,7 @@ class FlavorDefinitionTests(unittest.TestCase):
             flavor = flavors.load(ROOT, flavor_id)
             self.assertIn(flavor["family"], flavors.RAW_OUTPUTS)
 
-    def test_the_committed_files_match_the_active_flavor(self):
+    def test_the_committed_files_match_the_default_flavor(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for name in ("flavors", "licenses"):
@@ -97,41 +97,101 @@ class FlavorDefinitionTests(unittest.TestCase):
             for name in COPIED:
                 self.assertEqual((root / name).read_bytes(), (ROOT / name).read_bytes(), name)
 
-    def test_the_selected_copies_are_not_tracked(self):
+    def test_the_generated_copies_are_not_tracked(self):
         if shutil.which("git") is None or not (ROOT / ".git").exists():
             self.skipTest("not a git checkout")
-        flavor = flavors.load(ROOT, flavors.active_id(ROOT))
-        copies = [f"configs/{flavor['infer_config']}", f"{flavors.MODEL_DIR}/config.pbtxt"]
+        copies = [f"configs/{flavors.DEFAULT_INFER_CONFIG}", f"{flavors.MODEL_DIR}/config.pbtxt"]
+        for flavor_id in flavors.flavor_ids(ROOT):
+            copies += [f"configs/{flavors.INFER_VARIANT.format(id=flavor_id)}",
+                       f"configs/{flavors.TRITON_VARIANT.format(id=flavor_id)}"]
         ignored = subprocess.run(["git", "check-ignore", "--no-index", *copies], cwd=ROOT,
                                  capture_output=True, text=True, check=True).stdout.split()
-        self.assertEqual(ignored, copies)
+        self.assertEqual(sorted(ignored), sorted(copies))
         tracked = subprocess.run(["git", "ls-files", "--", *copies], cwd=ROOT,
                                  capture_output=True, text=True, check=True).stdout.split()
         self.assertEqual(tracked, [])
 
+    def test_the_option_lists_every_flavor_and_defaults_to_one_of_them(self):
+        option = json.loads((ROOT / "options.json").read_text())["model_flavor"]
+        self.assertEqual(option["value_type"], "literal")
+        self.assertEqual(option["allowed_values"], flavors.flavor_ids(ROOT))
+        self.assertIn(option["default"], option["allowed_values"])
+        self.assertEqual(flavors.active_id(ROOT), option["default"])
+
+    def test_the_bundle_is_not_named_after_a_flavor(self):
+        manifest = json.loads((ROOT / "manifest.json").read_text())
+        store = json.loads((ROOT / "store.json").read_text())
+        names = [flavors.load(ROOT, flavor_id)["display_name"] for flavor_id in flavors.flavor_ids(ROOT)]
+        self.assertEqual(manifest["name"], store["name"])
+        self.assertNotIn(manifest["name"], names)
+        for name in names:
+            self.assertIn(name, manifest["description"])
+            self.assertIn(name, manifest["primary_processor"]["model"])
+        self.assertEqual(manifest["primary_processor"]["config_plan"], flavors.DEFAULT_INFER_CONFIG)
+
+    def test_the_licences_cover_every_flavor(self):
+        manifest = json.loads((ROOT / "manifest.json").read_text())
+        weights = (ROOT / "LICENSE.weights").read_text()
+        self.assertEqual(manifest["license"], "Apache-2.0 AND AGPL-3.0-only AND GPL-3.0-only")
+        for flavor_id in flavors.flavor_ids(ROOT):
+            flavor = flavors.load(ROOT, flavor_id)
+            self.assertIn(flavor["display_name"], weights)
+            self.assertIn((ROOT / flavor["weights_license"]).read_text().strip(), weights)
+
 
 class FlavorSwitchTests(unittest.TestCase):
-    def test_use_rewrites_every_packaged_file_and_check_follows(self):
+    def test_use_sets_the_default_and_keeps_every_flavor_packaged(self):
         with tempfile.TemporaryDirectory() as directory:
             root = copy_repository(directory)
+            every_flavor = sorted(name for flavor_id in flavors.flavor_ids(root)
+                                  for name in (flavors.INFER_VARIANT.format(id=flavor_id),
+                                               flavors.TRITON_VARIANT.format(id=flavor_id)))
             for flavor_id in ("yolov7", "yolov10", "yolo26", "yolov7"):
                 flavor = flavors.use(root, flavor_id)
                 self.assertEqual(flavors.check(root), flavor_id)
                 self.assertEqual(flavors.active_id(root), flavor_id)
-                self.assertEqual(sorted(p.name for p in (root / "configs").glob("config_infer_*")),
-                                 [flavor["infer_config"]])
-                manifest = json.loads((root / "manifest.json").read_text())
-                self.assertEqual(manifest["primary_processor"]["config_plan"], flavor["infer_config"])
+                generated = sorted(p.name for p in (root / "configs").iterdir()
+                                   if flavors.GENERATED_CONFIGS.fullmatch(p.name))
+                self.assertEqual(generated, every_flavor)
+                configs = root / "configs"
+                self.assertEqual((configs / flavors.DEFAULT_INFER_CONFIG).read_bytes(),
+                                 (configs / flavor["infer_config"]).read_bytes())
+                self.assertEqual((root / flavors.MODEL_DIR / "config.pbtxt").read_bytes(),
+                                 (configs / flavors.TRITON_VARIANT.format(id=flavor_id)).read_bytes())
                 self.assertIn(flavor["engine"], (root / flavors.MODEL_DIR / "config.pbtxt").read_text())
-                self.assertEqual((root / "LICENSE.weights").read_bytes(),
-                                 (root / flavor["weights_license"]).read_bytes())
+                option = json.loads((root / "options.json").read_text())["model_flavor"]
+                self.assertEqual(option["default"], flavor_id)
+                self.assertEqual(option["allowed_values"], flavors.flavor_ids(root))
 
-    def test_check_reports_a_modified_triton_config(self):
+    def test_use_removes_configurations_of_flavors_that_no_longer_exist(self):
         with tempfile.TemporaryDirectory() as directory:
             root = copy_repository(directory)
-            pbtxt = root / flavors.MODEL_DIR / "config.pbtxt"
-            pbtxt.write_text(pbtxt.read_text() + "\n# drift\n")
-            with self.assertRaisesRegex(flavors.FlavorError, "config.pbtxt"):
+            stale = [root / "configs/config_infer_primary_detector_yolov99.txt", root / "configs/triton_yolov99.pbtxt"]
+            for path in stale:
+                path.write_text("stale")
+            with self.assertRaisesRegex(flavors.FlavorError, "stale"):
+                flavors.check(root)
+            flavors.use(root, "yolo26")
+            self.assertFalse(any(path.exists() for path in stale))
+
+    def test_check_reports_a_modified_variant_or_default_copy(self):
+        for relative in (f"{flavors.MODEL_DIR}/config.pbtxt", "configs/triton_yolov7.pbtxt",
+                         f"configs/{flavors.DEFAULT_INFER_CONFIG}"):
+            with self.subTest(file=relative), tempfile.TemporaryDirectory() as directory:
+                root = copy_repository(directory)
+                path = root / relative
+                path.write_text(path.read_text() + "\n# drift\n")
+                with self.assertRaisesRegex(flavors.FlavorError, Path(relative).name):
+                    flavors.check(root)
+
+    def test_check_reports_an_option_that_lost_a_flavor(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = copy_repository(directory)
+            path = root / "options.json"
+            options = json.loads(path.read_text())
+            options["model_flavor"]["allowed_values"].remove("yolov7")
+            path.write_text(json.dumps(options))
+            with self.assertRaisesRegex(flavors.FlavorError, "options.json"):
                 flavors.check(root)
 
     def test_unknown_flavor_is_rejected(self):

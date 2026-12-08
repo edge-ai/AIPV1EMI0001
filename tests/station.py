@@ -69,7 +69,8 @@ if extra:
     Path("dist", extra).write_text("must not ship")
 """
 
-PACKAGE_SOURCES = ("flavors", "licenses", "configs", "models", "manifest.json", "store.json", "LICENSE.weights")
+PACKAGE_SOURCES = ("flavors", "licenses", "configs", "models", "options.json", "manifest.json", "store.json",
+                   "LICENSE.weights")
 
 
 class Station:

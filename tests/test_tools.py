@@ -22,7 +22,7 @@ import flavors  # noqa: E402
 from public_reference import assert_no_private_references  # noqa: E402
 
 
-FLAVOR_FILES = ("manifest.json", "store.json", "LICENSE.weights")
+FLAVOR_FILES = ("options.json", "manifest.json", "store.json", "LICENSE.weights")
 
 
 def package_fixture(directory):
@@ -80,14 +80,14 @@ class CheckPackageTests(unittest.TestCase):
                 required |= {path.relative_to(ROOT).as_posix() for path in (ROOT / name).rglob("*.py")}
         self.assertLessEqual(required, check_package.include_entries(ROOT))
 
-    def test_package_must_belong_to_a_single_flavor(self):
+    def test_package_must_match_the_default_flavor(self):
         with tempfile.TemporaryDirectory() as directory:
             root, _ = package_fixture(directory)
             pbtxt = root / check_package.MODEL_DIR / "config.pbtxt"
             pbtxt.write_text(pbtxt.read_text() + "# drift\n")
             code, output = run_check("--root", str(root))
             self.assertEqual(code, 1)
-            self.assertIn("active flavor", output)
+            self.assertIn("default flavor", output)
 
     def test_include_rejects_unsafe_entries(self):
         for entry, message in (("logic/*.json", "explicit files"), ("../secret", "unsafe"),

@@ -39,20 +39,34 @@ class ReleaseSafeguardsTests(unittest.TestCase):
                 self.assertIn(f"/resolve/{revision}/orin-nx-16gb-jp6.0/{flavor['engine']}", asset["url"])
                 self.assertNotIn("/resolve/main/", asset["url"])
 
-    def test_release_takes_the_engine_of_the_active_flavor_and_verifies_it(self):
+    def test_release_takes_the_engine_of_every_flavor_and_verifies_it(self):
         self.assertIn("python3 tools/flavors.py check", RELEASE)
-        self.assertLess(RELEASE.index('python3 tools/flavors.py use "$FLAVOR"'),
+        self.assertLess(RELEASE.index('python3 tools/flavors.py use "$DEFAULT_FLAVOR"'),
                         RELEASE.index("python3 tools/flavors.py check"))
-        self.assertIn("git diff --exit-code -- manifest.json store.json LICENSE.weights", RELEASE)
-        self.assertIn("engine_asset.url", RELEASE)
-        self.assertIn("engine_asset.sha256", RELEASE)
-        self.assertIn("sha256sum -c -", RELEASE)
+        self.assertIn("git diff --exit-code -- options.json manifest.json store.json LICENSE.weights", RELEASE)
+        download = RELEASE.split("Download the TensorRT engine of every flavor", 1)[1].split("- name:", 1)[0]
+        self.assertIn("for FLAVOR in $(python3 tools/flavors.py ids); do", download)
+        for field in ("engine_asset.url", "engine_asset.sha256"):
+            self.assertIn(field, download)
+        self.assertLess(download.index("for FLAVOR in"), download.index("sha256sum -c -"))
         self.assertLess(RELEASE.index("sha256sum -c -"), RELEASE.index("Build ARM64 custom parser"))
 
-    def test_release_stops_when_the_active_flavor_has_no_published_engine(self):
-        guard = RELEASE.split('"$SHA256" = "null"', 1)[1].split("\n          fi", 1)[0]
+    def test_release_stops_when_a_flavor_has_no_published_engine(self):
+        guard = RELEASE.split('"$SHA256" = "null"', 1)[1].split("\n            fi", 1)[0]
         self.assertIn("::error::", guard)
         self.assertIn("exit 1", guard)
+
+    def test_release_ships_every_flavor_and_checks_them_before_packaging(self):
+        assemble = RELEASE.split("name: Assemble distribution", 1)[1].split("- name:", 1)[0]
+        self.assertIn("options.json", assemble)
+        self.assertNotIn("if [ -f options.json ]", assemble)
+        self.assertIn("cp -R configs/. dist/configs/", assemble)
+        validate = RELEASE.split("name: Validate distribution contents", 1)[1].split("- name:", 1)[0]
+        for expected in ('for FLAVOR in $(python3 tools/flavors.py ids); do', "triton_$FLAVOR.pbtxt",
+                         "get \"$FLAVOR\" engine", "get \"$FLAVOR\" infer_config",
+                         "dist/options.json", "dist/configs/config_infer_primary_detector.txt",
+                         "$MODEL/config.pbtxt"):
+            self.assertIn(expected, validate)
 
     def test_release_uses_immutable_inputs(self):
         self.assertNotIn("/resolve/main", RELEASE)
@@ -66,8 +80,12 @@ class ReleaseSafeguardsTests(unittest.TestCase):
 
     def test_weights_licence_ships_with_the_package(self):
         self.assertIn("LICENSE.weights", (ROOT / ".include").read_text())
-        flavor = flavors.load(ROOT, flavors.active_id(ROOT))
-        self.assertEqual((ROOT / "LICENSE.weights").read_bytes(), (ROOT / flavor["weights_license"]).read_bytes())
+        notice = (ROOT / "LICENSE.weights").read_text()
+        for flavor_id in flavors.flavor_ids(ROOT):
+            flavor = flavors.load(ROOT, flavor_id)
+            with self.subTest(flavor=flavor_id):
+                self.assertIn(flavor["display_name"], notice)
+                self.assertIn((ROOT / flavor["weights_license"]).read_text().strip(), notice)
         self.assertIn("LICENSE.weights", RELEASE)
 
     def test_ci_installs_the_dependencies_the_tests_import(self):
@@ -85,10 +103,13 @@ class ReleaseSafeguardsTests(unittest.TestCase):
                 assert_no_private_references(self, path.read_text(), path.name)
 
     def test_the_manifest_licence_names_the_packaged_weights(self):
-        flavor = flavors.load(ROOT, flavors.active_id(ROOT))
         manifest = json.loads((ROOT / "manifest.json").read_text())
-        self.assertEqual(manifest["license"], flavor["license"])
-        self.assertRegex(manifest["license"], r"^Apache-2\.0 AND A?GPL-3\.0-only$")
+        licenses = set()
+        for flavor_id in flavors.flavor_ids(ROOT):
+            flavor = flavors.load(ROOT, flavor_id)
+            self.assertRegex(flavor["license"], r"^Apache-2\.0 AND A?GPL-3\.0-only$")
+            licenses.add(flavor["license"].split(" AND ", 1)[1])
+        self.assertEqual(manifest["license"], " AND ".join(["Apache-2.0", *sorted(licenses)]))
 
 
 if __name__ == "__main__":
