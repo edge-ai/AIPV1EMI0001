@@ -47,7 +47,7 @@ option in [`options.json`](../options.json):
 Set the option in the pipeline's AI Processor settings. Pipelines are independent, so
 two pipelines can run different detectors at the same time; each GPU engine is loaded
 only by the pipelines that select it. Changing the option takes effect when the
-pipeline is started again.
+pipeline is stopped and started again: a running pipeline keeps the detector it started with.
 
 **How it works.** MS3 gives every pipeline a private copy of the AI Processor and starts
 the [callback](../callback.py) before it reads the DeepStream and Triton configurations.
@@ -56,10 +56,13 @@ and `configs/triton_<id>.pbtxt` over `configs/config_infer_primary_detector.txt`
 `config.pbtxt` of the model directory named in the manifest (`models/AIPV1EMI0001_Yolo_Detector`)
 in that copy. The package's own files stay as shipped, and they already describe the default flavor.
 
-**When a flavor cannot be selected.** An unknown value is rejected by the option's
-allowed values. If the value is valid but the flavor is not packaged, or its engine is
-missing, the callback fails to start: MS3 disables it and reports the error in the
-callback telemetry, so the pipeline produces no callback data instead of data
+**When a flavor cannot be selected.** MS3 rejects an unknown value when the option is
+changed on an existing pipeline (HTTP 422, which the UI avoids by offering only the
+allowed values). A value in a pipeline's creation or import payload is not rejected:
+MS3 logs a warning and uses the default, `yolo26`. If the value is valid but the
+flavor is not packaged, or its engine is missing, the callback fails to start: MS3
+sets `callback:state` to `disabled` and reports the reason in `callback:probe:last_error`
+of the pipeline status, so the pipeline produces no callback data instead of data
 from a model nobody asked for. The video pipeline itself still starts and runs the
 default detector, so check the callback status before trusting a flavor
 change. Archives built from one build notebook carry only that notebook's engine; use
