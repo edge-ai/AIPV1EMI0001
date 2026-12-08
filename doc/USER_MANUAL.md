@@ -253,9 +253,9 @@ trained for one scene.
 
 ### TensorRT engine files
 
-The [Hugging Face model repository](https://huggingface.co/Edgematrix-JP/AIPV1EMI0001/tree/ae3bd8c672013b3bb04a9af262130dcbaa41a109/orin-nx-16gb-jp6.0) provides the three **v7.0.0** TensorRT engines tested on the station. Each download is pinned to an immutable Hub commit and its checksum is recorded in the corresponding flavor configuration. EAIS Tools packages every `.engine` from `models/AIPV1EMI0001_Yolo_Detector/1/`.
+The [Hugging Face model repository](https://huggingface.co/Edgematrix-JP/AIPV1EMI0001/tree/ae3bd8c672013b3bb04a9af262130dcbaa41a109/orin-nx-16gb-jp6.0) provides the three TensorRT engines tested on the station. Each download is pinned to an immutable Hub commit and its checksum is recorded in the corresponding flavor configuration. EAIS Tools packages every `.engine` from `models/AIPV1EMI0001_Yolo_Detector/1/`.
 
-The current AIP uses these same engine assets; their pinned URLs and checksums are unchanged.
+An engine depends on the station software, not on the AIP version. These engines are for **EdgeAI Station Update Pack 8** (JetPack 6.0 / L4T R36.3.0). Every AIP release built for that environment uses the same files, so you can keep a copy you downloaded earlier when you update the AIP, or use a download made for another AIP version.
 
 | Flavor | Deployment engine filename | SHA-256 |
 |---|---|---|
@@ -263,6 +263,6 @@ The current AIP uses these same engine assets; their pinned URLs and checksums a
 | `yolov10` | [`yolov10-fp16-1x8x8.engine`](https://huggingface.co/Edgematrix-JP/AIPV1EMI0001/resolve/ae3bd8c672013b3bb04a9af262130dcbaa41a109/orin-nx-16gb-jp6.0/yolov10-fp16-1x8x8.engine) | `8add86b6a31ec672381cf5b23d56f62c8cfcb0f30812d1591d039cc67300c85f` |
 | `yolov7` | [`yolov7-fp16-1x8x8.engine`](https://huggingface.co/Edgematrix-JP/AIPV1EMI0001/resolve/ae3bd8c672013b3bb04a9af262130dcbaa41a109/orin-nx-16gb-jp6.0/yolov7-fp16-1x8x8.engine) | `c9da0f95ec3f10cc2d5cd213dbfc364a932478a4e884b1d873cf69919842fa5c` |
 
-Built for Jetson Orin NX 16 GB, JetPack 6.0 / L4T R36.3, CUDA 12.2, TensorRT 8.6.2.3 and DeepStream 7.0. Input is 640×640; batch profile is 1 / 8 / 8; FP16 is enabled, not forced on every layer. The compact anchor-based model’s engine includes EfficientNMS; the other two use NMS-free output heads. Engines are hardware- and runtime-specific; rebuild for a different target.
+Built for Jetson Orin NX 16 GB, JetPack 6.0 / L4T R36.3.0, CUDA 12.2, TensorRT 8.6.2.3 and DeepStream 7.0. Input is 640×640; batch profile is 1 / 8 / 8; FP16 is enabled, not forced on every layer. The compact anchor-based model’s engine includes EfficientNMS; the other two use NMS-free output heads. Engines are hardware- and runtime-specific; rebuild for a different target.
 
 For local builds, each model notebook still explains how to export the official COCO weights and compile an engine with `bin/build.sh`. The GitHub release workflow downloads and verifies each flavor’s pinned engine asset and packages all of them; the accuracy benchmark’s raw FP16 engines are not deployment replacements.

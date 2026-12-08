@@ -84,9 +84,9 @@ The [comparison notebook](notebooks/04-compare-models.ipynb) explains these resu
 
 ## Prebuilt TensorRT engines
 
-Three SHA-256-verified **v7.0.0** engines are available from the [Hugging Face model repository](https://huggingface.co/Edgematrix-JP/AIPV1EMI0001/tree/ae3bd8c672013b3bb04a9af262130dcbaa41a109/orin-nx-16gb-jp6.0). These exact binaries were used in the EX5 camera-capacity tests. They target a Jetson Orin NX 16 GB with JetPack 6.0 / TensorRT 8.6; rebuild for a different GPU or TensorRT version.
+Three SHA-256-verified TensorRT FP16 engines are available from the [Hugging Face model repository](https://huggingface.co/Edgematrix-JP/AIPV1EMI0001/tree/ae3bd8c672013b3bb04a9af262130dcbaa41a109/orin-nx-16gb-jp6.0). These exact binaries were used in the EX5 camera-capacity tests.
 
-The current AIP uses these same engine assets; their pinned URLs and checksums are unchanged.
+An engine depends on the station software, not on the AIP version. These engines were built for **EdgeAI Station Update Pack 8**: Jetson Orin NX 16 GB, JetPack 6.0 / L4T R36.3.0, CUDA 12.2, TensorRT 8.6.2.3 and DeepStream 7.0. Every AIP release built for that environment uses the same files, so a download made for one AIP version also works with another. Rebuild the engines for a different GPU, JetPack or TensorRT version.
 
 | Model | Download | SHA-256 |
 |---|---|---|
