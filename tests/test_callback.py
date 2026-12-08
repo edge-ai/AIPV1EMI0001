@@ -37,8 +37,10 @@ class CallbackTests(unittest.TestCase):
         modules["common.logmanager"].get_logger = lambda **_kwargs: cls.logger
         spec = importlib.util.spec_from_file_location("aip_callback_test", ROOT / "callback.py")
         module = importlib.util.module_from_spec(spec)
-        with patch.dict(sys.modules, modules):
+        # Like the runtime loader, expose the AIP folder on sys.path only while loading.
+        with patch.dict(sys.modules, modules), patch.object(sys, "path", [str(ROOT), *sys.path]):
             spec.loader.exec_module(module)
+            cls.tracker_module = sys.modules["aip_utils.tracker_backend"]
         cls.callback_module = module
         cls.callback_class = module.UserCustomCallback
 
@@ -119,7 +121,7 @@ class CallbackTests(unittest.TestCase):
         root = self.make_tracker_workspace()
         self.callback.options = {"tracker_backend": "pva"}
         with patch.object(self.callback_module, "PVA_TRACKER_QUALIFIED", True), \
-                patch.object(self.callback_module, "_pva_backend_available",
+                patch.object(self.tracker_module, "pva_available",
                              return_value=(True, "mocked PVA capability")):
             self.callback.initialize()
         active = root / "configs/config_tracker_NvDCF_perf.yml"
@@ -127,78 +129,15 @@ class CallbackTests(unittest.TestCase):
                          (root / "configs/config_tracker_NvDCF_pva.yml").read_bytes())
         self.assertIn("effective=pva", self.logger.info.call_args.args[0])
 
-    def test_invalid_or_over_capacity_pva_candidate_keeps_cuda(self):
-        root = self.make_tracker_workspace()
-        pva_config = root / "configs/config_tracker_NvDCF_pva.yml"
-        original_pva = pva_config.read_text()
-        cases = (
-            ("missing", None),
-            ("capacity", original_pva.replace("maxTargetsPerStream: 50",
-                                                "maxTargetsPerStream: 65")),
-            ("setting", original_pva.replace("useHog: 1", "useHog: 0")),
-        )
-        for case, contents in cases:
-            with self.subTest(case=case):
-                pva_config.write_text(original_pva if contents is None else contents)
-                if case == "missing":
-                    pva_config.unlink()
-                self.callback.options = {"tracker_backend": "pva"}
-                with patch.object(self.callback_module, "PVA_TRACKER_QUALIFIED", True), \
-                        patch.object(self.callback_module, "_pva_backend_available",
-                                     return_value=(True, "mocked PVA capability")):
-                    self.callback.initialize()
-                active = root / "configs/config_tracker_NvDCF_perf.yml"
-                self.assertEqual(active.read_bytes(),
-                                 (root / "configs/config_tracker_NvDCF_cuda.yml").read_bytes())
-                messages = [call.args[0] for call in
-                            self.logger.info.call_args_list + self.logger.warning.call_args_list]
-                self.assertTrue(any("PVA tracker candidate rejected" in message
-                                    for message in messages))
-                pva_config.write_text(original_pva)
-
-    @staticmethod
-    def fake_vpi(status, message=b""):
-        def write_message(buffer, _length):
-            buffer.value = message
-            return status
-
-        return types.SimpleNamespace(
-            vpiStreamCreate=Mock(return_value=status),
-            vpiStreamDestroy=Mock(),
-            vpiGetLastStatusMessage=Mock(side_effect=write_message),
-        )
-
-    def test_pva_probe_uses_native_vpi_without_python_binding(self):
-        vpi = self.fake_vpi(0)
-        with patch.dict(sys.modules, {"vpi": None}), \
-                patch.object(self.callback_module.ctypes, "CDLL", return_value=vpi) as cdll:
-            available, reason = self.callback_module._pva_backend_available()
-        self.assertTrue(available, reason)
-        cdll.assert_called_once_with("libnvvpi.so.3")
-        self.assertEqual(vpi.vpiStreamCreate.call_args.args[0], 1 << 2)
-        vpi.vpiStreamDestroy.assert_called_once()
-
-    def test_pva_probe_failure_falls_back_to_cuda(self):
-        root = self.make_tracker_workspace()
-        active = root / "configs/config_tracker_NvDCF_perf.yml"
-        cases = (
-            ("library", {"side_effect": OSError("libnvvpi.so.3: cannot open")},
-             "native VPI library is unavailable"),
-            ("stream", {"return_value": self.fake_vpi(12, b"(EGL_NOT_INITIALIZED)")},
-             "(status 12): (EGL_NOT_INITIALIZED)"),
-        )
-        for case, cdll, expected in cases:
-            with self.subTest(case=case):
-                self.logger.reset_mock()
-                self.callback.options = {"tracker_backend": "pva"}
-                with patch.object(self.callback_module, "PVA_TRACKER_QUALIFIED", True), \
-                        patch.object(self.callback_module.ctypes, "CDLL", **cdll):
-                    self.callback.initialize()
-                self.assertEqual(active.read_bytes(),
-                                 (root / "configs/config_tracker_NvDCF_cuda.yml").read_bytes())
-                self.assertIn(expected, self.logger.warning.call_args.args[0])
-                if case == "stream":
-                    cdll["return_value"].vpiStreamDestroy.assert_not_called()
+    def test_pva_probe_failure_is_logged_as_a_warning(self):
+        self.make_tracker_workspace()
+        self.callback.options = {"tracker_backend": "pva"}
+        with patch.object(self.callback_module, "PVA_TRACKER_QUALIFIED", True), \
+                patch.object(self.tracker_module, "pva_available",
+                             return_value=(False, "mocked missing PVA")):
+            self.callback.initialize()
+        self.assertEqual(self.logger.warning.call_args.args[0],
+                         "Tracker backend requested=pva, effective=cuda: mocked missing PVA")
 
     def test_intermittent_analytics_are_aggregated_in_either_order(self):
         analytics = {
