@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -18,6 +19,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 import capacity  # noqa: E402
 import compare_models  # noqa: E402
 import flavors  # noqa: E402
+import tracking  # noqa: E402
 from public_reference import (  # noqa: E402
     MEASUREMENT_DATE_PATTERN, assert_no_private_references, assert_public_evidence,
 )
@@ -30,6 +32,7 @@ BASELINE_COLUMNS = [("720p", "base"), ("1080p", "base")]
 V2_EX3_FILES = ("capacity-protocol-v2.jsonl", "capacity-protocol-v2-recheck.jsonl",
                 "capacity-boundary-v2.jsonl")
 MATRIX = ROOT / "doc/benchmarks/capacity/README.md"
+TRACKING = ROOT / "doc/benchmarks/tracking"
 # No-output evidence stays separate from the matched one-camera output screen.
 STATIONS = {
     "EX5": {"results": RESULTS, "no_output": ("capacity.jsonl",), "tags": ("720p", "1080p")},
@@ -107,8 +110,9 @@ class PublishedContentTests(unittest.TestCase):
 
     def test_the_readme_links_each_lesson_and_the_camera_report(self):
         readme = (ROOT / "README.md").read_text()
-        for name in (*BUILD.values(), "00-presentation.ipynb", "04-compare-models.ipynb"):
+        for name in (*BUILD.values(), "00-presentation.ipynb", "04-compare-models.ipynb", "05-tracking.ipynb"):
             self.assertIn(f"(notebooks/{name})", readme)
+        self.assertIn("(doc/benchmarks/tracking/README.md)", readme)
         self.assertIn(f"({(RESULTS / 'capacity.md').relative_to(ROOT)})", readme)
         for marker in ("TBD", "DRAFT", "TODO"):
             self.assertNotIn(marker, readme)
@@ -445,7 +449,7 @@ class PublishedContentTests(unittest.TestCase):
         self.assertIn(compare_models.summary_table(self.entries), markdown("04-compare-models.ipynb"))
 
     def test_no_notebook_keeps_placeholder_text(self):
-        for name in (*BUILD.values(), "00-presentation.ipynb", "04-compare-models.ipynb"):
+        for name in (*BUILD.values(), "00-presentation.ipynb", "04-compare-models.ipynb", "05-tracking.ipynb"):
             with self.subTest(notebook=name):
                 text = markdown(name)
                 for marker in ("DRAFT", "TBD", "TODO"):
@@ -504,7 +508,8 @@ class PublishedContentTests(unittest.TestCase):
         }, "synthetic evidence")
 
     def test_recorded_files_are_public_material(self):
-        for path in sorted((*RESULTS.rglob("*"), *EX3_RESULTS.rglob("*"), *MATRIX.parent.iterdir())):
+        for path in sorted((*RESULTS.rglob("*"), *EX3_RESULTS.rglob("*"), *MATRIX.parent.iterdir(),
+                            *TRACKING.iterdir())):
             if path.suffix in {".json", ".jsonl", ".md"}:
                 text = path.read_text()
                 assert_no_private_references(self, text, path.name)
@@ -687,3 +692,78 @@ class ComparisonNotebookTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TrackingContentTests(unittest.TestCase):
+    """The tracking lesson and its report quote the committed EX5 tracker evidence."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.records = capacity.load(TRACKING / "ex5.jsonl")
+        cls.text = markdown("05-tracking.ipynb")
+        cls.report = (TRACKING / "README.md").read_text()
+
+    def test_the_evidence_holds_only_valid_public_trials(self):
+        self.assertTrue(self.records)
+        self.assertEqual(tracking.publish(self.records), self.records)
+        self.assertEqual({record["kind"] for record in self.records}, {"load", "count"})
+        self.assertEqual({record["arm"] for record in self.records}, set(tracking.ARMS))
+
+    def test_the_notebook_and_report_quote_the_recorded_tables(self):
+        for table in (tracking.arms_table(), tracking.pass_table(self.records), tracking.count_table(self.records)):
+            self.assertIn(table, self.text)
+            self.assertIn(table, self.report)
+        self.assertIn(tracking.load_table(self.records), self.report)
+        for cameras in (1, 4, 7):
+            self.assertIn(tracking.summary_table(self.records, cameras), self.text)
+
+    def test_the_chart_is_drawn_from_the_evidence(self):
+        self.assertEqual((TRACKING / "ex5.svg").read_text(), tracking.chart(self.records, 4))
+        self.assertIn("](../doc/benchmarks/tracking/ex5.svg)", self.text)
+        self.assertIn("](ex5.svg)", self.report)
+
+    def test_the_preset_table_shows_this_aips_tracker_settings(self):
+        settings = (ROOT / "configs/config_tracker_NvDCF_cuda.yml").read_text()
+        rows = [line for line in self.text.splitlines() if line.startswith("| `") and line.count("|") == 7]
+        self.assertGreaterEqual(len(rows), 10)
+        for row in rows:
+            cells = [cell.strip() for cell in row.strip("|").split("|")]
+            key = cells[0].strip("`")
+            with self.subTest(setting=key):
+                self.assertRegex(settings, rf"(?m)^\s*{key}:\s*{re.escape(cells[-1])}(?:\s|$)")
+
+    def test_the_own_results_cell_runs_with_and_without_results(self):
+        stub = types.ModuleType("IPython.display")
+        stub.Markdown = lambda text: ("markdown", text)
+        package = types.ModuleType("IPython")
+        package.display = stub
+        cell = next(source(cell) for cell in notebook("05-tracking.ipynb")["cells"] if cell["id"] == "show-own")
+        previous_directory = os.getcwd()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "notebooks").mkdir()
+            (root / "tools").mkdir()
+            for name in ("tracking.py", "capacity.py"):
+                (root / "tools" / name).write_text((ROOT / "tools" / name).read_text())
+            outputs = []
+            for results in (None, self.records):
+                if results is not None:
+                    (root / "tmp/benchmarks/tracking").mkdir(parents=True)
+                    capacity.append(root / "tmp/benchmarks/tracking/ex5.jsonl", results[0])
+                shown = []
+                stub.display = shown.append
+                os.chdir(root / "notebooks")
+                try:
+                    with patch.dict(sys.modules, {"IPython": package, "IPython.display": stub}), \
+                            patch.object(sys, "path", list(sys.path)), redirect_stdout(io.StringIO()) as printed:
+                        exec(compile(cell, "show-own", "exec"), {})
+                finally:
+                    os.chdir(previous_directory)
+                outputs.append((shown, printed.getvalue()))
+        (none_shown, none_printed), (shown, printed) = outputs
+        self.assertEqual(none_shown, [])
+        self.assertIn("No results in tmp/benchmarks/tracking yet", none_printed)
+        self.assertEqual(printed, "")
+        self.assertEqual(len(shown), 1)
+        self.assertEqual(shown[0][0], "markdown")
+        self.assertIn(tracking.summarize(self.records[:1]), shown[0][1])

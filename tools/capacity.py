@@ -406,13 +406,15 @@ TEGRA_GPU = re.compile(r"GR3D_FREQ (\d+)%")
 TEGRA_ENGINE = re.compile(r"\b(NVENC|NVDEC|NVJPG|OFA|VIC)(?:_FREQ)? (\d+)")
 TEGRA_TEMPERATURE = re.compile(r"\btj@(-?[\d.]+)C")
 TEGRA_POWER = re.compile(r"VDD_IN (\d+)mW")
+# The rail that feeds the CPU, the GPU and the vision accelerators (PVA) together.
+TEGRA_CPU_GPU_CV = re.compile(r"VDD_CPU_GPU_CV (\d+)mW")
 
 
 def parse_tegrastats(line):
     """A tegrastats line as numbers. Engines tegrastats omits while idle are left out."""
     reading = {}
     for key, pattern in (("ram_used_mb", TEGRA_RAM), ("gpu_percent", TEGRA_GPU), ("tj_c", TEGRA_TEMPERATURE),
-                         ("power_mw", TEGRA_POWER)):
+                         ("power_mw", TEGRA_POWER), ("cpu_gpu_cv_mw", TEGRA_CPU_GPU_CV)):
         match = pattern.search(line)
         if match:
             reading[key] = float(match.group(1))
