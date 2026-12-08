@@ -1,6 +1,6 @@
 ##################################################################################################
 #
-# Pipeline to create a package for the AIPV1EMI0001 AiProcessor (active YOLO flavor, see tools/flavors.py)
+# Pipeline to package every YOLO flavor in the AIPV1EMI0001 AiProcessor (see tools/flavors.py)
 #
 ###################################################################################################
 
