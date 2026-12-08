@@ -5,11 +5,18 @@ import numpy as np
 from aiprocessors.callback.custom import CustomCallback
 from common.logmanager import get_logger
 
+# Local helper package shipped through .include; import it at module level.
+from aip_utils.tracker_backend import select_tracker_backend
+
 mlogger = get_logger(name=__name__)
+
+# Enable only after actual NvDCF-PVA qualification on the supported hardware and runtime.
+PVA_TRACKER_QUALIFIED = False
 
 
 class UserCustomCallback(CustomCallback):
     def initialize(self):
+        self._configure_tracker_backend()
         self.data_parser_config = {
             "frame_meta_list":          True,    # For PGIE
             "obj_meta_list":            True,    # For PGIE
@@ -19,6 +26,14 @@ class UserCustomCallback(CustomCallback):
             "obj_user_meta_list":       True,    # For NvDsAnalytics
             "display_meta_list":        False,   # For NvOSD
         }
+
+    def _configure_tracker_backend(self) -> None:
+        selection = select_tracker_backend(
+            getattr(self, "options", {}),
+            getattr(self, "local_aip_dir_path", None),
+            pva_qualified=PVA_TRACKER_QUALIFIED,
+        )
+        (mlogger.warning if selection.warn else mlogger.info)(selection.message)
 
     def parse_batch_meta(self, data_dict: Any) -> Any:
         try:

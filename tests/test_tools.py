@@ -1,3 +1,4 @@
+import ast
 import contextlib
 import importlib.util
 import io
@@ -60,6 +61,24 @@ class CheckPackageTests(unittest.TestCase):
         self.assertIn("logic/flows.json", entries)
         self.assertFalse({"tools/benchmark.py", "notebooks/00-presentation.ipynb"} & entries)
         self.assertFalse(any(name.startswith(("doc/benchmarks/", "notebooks/", "flavors/")) for name in entries))
+
+    def test_include_ships_every_local_module_imported_by_callback(self):
+        tree = ast.parse((ROOT / "callback.py").read_text())
+        imported = {node.module for node in ast.walk(tree)
+                    if isinstance(node, ast.ImportFrom) and node.module}
+        imported |= {alias.name for node in ast.walk(tree)
+                     if isinstance(node, ast.Import) for alias in node.names}
+        local = {name.split(".")[0] for name in imported
+                 if (ROOT / name.split(".")[0] / "__init__.py").is_file()
+                 or (ROOT / f"{name.split('.')[0]}.py").is_file()}
+        self.assertIn("aip_utils", local)
+        required = set()
+        for name in local:
+            if (ROOT / f"{name}.py").is_file():
+                required.add(f"{name}.py")
+            else:
+                required |= {path.relative_to(ROOT).as_posix() for path in (ROOT / name).rglob("*.py")}
+        self.assertLessEqual(required, check_package.include_entries(ROOT))
 
     def test_package_must_belong_to_a_single_flavor(self):
         with tempfile.TemporaryDirectory() as directory:

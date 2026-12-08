@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- feat: Add a pipeline-local NvDCF backend selector and packaged PVA candidate config; keep CUDA as the default and fail closed to the CUDA baseline until runtime capability and hardware qualification are established. The selection and native PVA probe live in the reusable standard-library module `aip_utils/tracker_backend.py`, which `callback.py` imports
+
 ## v7.1.1 - 2026-12-07
 
 - fix: Make the build notebooks request the isolated AIP tutorial kernel by default, and clarify how to switch an already open notebook out of the incompatible system Python runtime
