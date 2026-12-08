@@ -15,7 +15,9 @@ time.
 ## Product Purpose
 
 AIPV1EMI0001 is a self-contained AI Processor vertical for real-time YOLO
-object detection (YOLOv7-tiny, YOLOv10n or YOLO26n, selected when the package is built). Its bundled Node-RED logic and dashboard make the live video
+object detection. The release package carries YOLOv7-tiny, YOLOv10n and YOLO26n;
+each pipeline selects one with the `model_flavor` option when it starts
+(`yolo26` by default). Its bundled Node-RED logic and dashboard make the live video
 stream, class counts, ROI counts, and line-crossing counts directly observable
 from the station web UI.
 
